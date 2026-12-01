@@ -22,9 +22,11 @@ import com.example.appnombre_grupo1.ui.utils.Ubicacion
 import com.example.appnombre_grupo1.data.model.DatosGeneralesForm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import retrofit2.Response
 import java.util.UUID
 import android.util.Log
+import kotlinx.coroutines.flow.toList
 
 // Registros de terreno, guardados en las tablas "registros", "mantenimientos",
 // "pruebas_electricas" y "ediciones_registro" (Room). El más reciente primero.
@@ -43,6 +45,7 @@ class RegistroRepository(
         return try {
             val activosResp = apiService.getRegistros(archived = false)
             val archivadosResp = apiService.getRegistros(archived = true)
+
 
             Log.d(
                 "SYNC_REGISTROS",
@@ -63,8 +66,10 @@ class RegistroRepository(
                 val remoto = dto.aRegistroGuardado()
                 val existente = dao.obtenerPorId(remoto.id)?.toModel()
 
-                val obsLocal = existente?.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
-                val obsRemoto = remoto.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
+                val obsLocal =
+                    existente?.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
+                val obsRemoto =
+                    remoto.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
 
                 val tecnicoPrevio = existente?.datosGenerales?.tecnico?.takeIf {
                     it.isNotBlank() && !it.equals(remoto.tecnicoUsername, ignoreCase = true)
@@ -83,15 +88,27 @@ class RegistroRepository(
                     remoto
                 }
 
-                val finalRegistro = if (baseConTecnico.mantenimiento != null && obsRemoto == null && obsLocal != null) {
-                    baseConTecnico.copy(
-                        mantenimiento = baseConTecnico.mantenimiento.copy(observaciones = obsLocal),
-                    )
-                } else {
-                    baseConTecnico
-                }
+                val finalRegistro =
+                    if (baseConTecnico.mantenimiento != null && obsRemoto == null && obsLocal != null) {
+                        baseConTecnico.copy(
+                            mantenimiento = baseConTecnico.mantenimiento.copy(observaciones = obsLocal),
+                        )
+                    } else {
+                        baseConTecnico
+                    }
 
                 dao.guardar(finalRegistro.toEntity())
+            }
+
+            val listaRegistro: List<RegistroGuardado> = registros.first()
+            val listaArchivado: List<RegistroGuardado> = archivados.first()
+
+            for ( registro in listaRegistro ) {
+                apiService.guardarRegistro(registro.aCrearRegistroRequestDto(encontrarUsuarioConUsername(registro.tecnicoUsername),encontrarUbicacionConNombreInstalacionYCliente(registro.datosGenerales.cliente,registro.datosGenerales.instalacion)))
+            }
+
+            for ( archivado in listaArchivado ) {
+                apiService.guardarRegistro(archivado.aCrearRegistroRequestDto(encontrarUsuarioConUsername(archivado.tecnicoUsername),encontrarUbicacionConNombreInstalacionYCliente(archivado.datosGenerales.cliente,archivado.datosGenerales.instalacion)))
             }
 
 
@@ -168,6 +185,73 @@ class RegistroRepository(
         }
     }
 
+    suspend fun encontrarUsuarioConUsername(username: String): Usuario? {
+        val objetivo = username.trim()
+        if(objetivo.isEmpty()) return null
+
+        return try {
+            val response = apiService.getUsuarios()
+            if(response.isSuccessful) {
+                response.body().orEmpty().firstOrNull() { usuario ->
+                    usuario.username.trim().equals(objetivo, ignoreCase = true)
+                }
+            } else {
+                Log.e("BUSCAR_USUARIO", "Error al obtener usuarios: HTTP ${response.code()}")
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("BUSCAR_USUARIO", "Excepción al buscar usuario por username", e)
+            null
+        }
+    }
+
+    suspend fun encontrarUbicacionConNombreInstalacionYCliente(
+        nombreCliente: String,
+        nombreInstalacion: String,
+    ): Ubicacion? {
+        val clienteBuscado = nombreCliente.trim()
+        val instalacionBuscada = nombreInstalacion.trim()
+        if (instalacionBuscada.isEmpty()) return null
+
+        return try {
+            val response = apiService.getClientes()
+            if (!response.isSuccessful) {
+                Log.e("BUSCAR_UBICACION", "Error al obtener clientes: HTTP ${response.code()}")
+                return null
+            }
+
+            val clientesDto = response.body().orEmpty()
+
+            val clientesCandidatos = if (clienteBuscado.isNotEmpty()) {
+                clientesDto.filter { cliente ->
+                    cliente.nombre.trim().equals(clienteBuscado, ignoreCase = true) ||
+                            cliente.id.trim().equals(clienteBuscado, ignoreCase = true)
+                }.ifEmpty { clientesDto }
+            } else {
+                clientesDto
+            }
+
+            val instalacionEncontrada = clientesCandidatos
+                .asSequence()
+                .flatMap { it.instalaciones.asSequence() }
+                .firstOrNull { inst ->
+                    inst.nombre.trim().equals(instalacionBuscada, ignoreCase = true) ||
+                            inst.id?.trim().equals(instalacionBuscada, ignoreCase = true)
+                }
+
+            val lat = instalacionEncontrada?.latitud
+            val lon = instalacionEncontrada?.longitud
+
+            if (lat != null && lon != null) {
+                Ubicacion(latitud = lat, longitud = lon)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("BUSCAR_UBICACION", "Excepción al buscar ubicación de instalación", e)
+            null
+        }
+    }
 
     // true si algún registro guardado (activo o archivado) usa esa foto
     suspend fun fotoEnUso(fotoPath: String): Boolean = dao.contarUsosDeFoto(fotoPath) > 0
@@ -316,7 +400,7 @@ class RegistroRepository(
     mantenimiento?.fotoPath
 
 private fun RegistroGuardado.aCrearRegistroRequestDto(
-    tecnico: Usuario,
+    tecnico: Usuario? = null,
     ubicacion: Ubicacion? = null,
 ): CrearRegistroTerrenoRequestDto {
     val datos = datosGenerales
@@ -338,7 +422,7 @@ private fun RegistroGuardado.aCrearRegistroRequestDto(
         facilityId = datos.instalacion,
         equipmentTypeId = datos.tipoEquipo,
         codEquipo = datos.codigoEquipo,
-        technicianId = tecnico.id.ifBlank { tecnico.username },
+        technicianId = tecnico!!.id.ifBlank { tecnico.username },
         technicianUsername = tecnico.username,
         latitudUsuario = ubicacion?.latitud ?: 0.0,
         longitudUsuario = ubicacion?.longitud ?: 0.0,
