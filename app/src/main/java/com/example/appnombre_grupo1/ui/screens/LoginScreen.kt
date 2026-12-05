@@ -1,5 +1,7 @@
 package com.example.appnombre_grupo1.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,12 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.appnombre_grupo1.R
 import com.example.appnombre_grupo1.data.model.LoginForm
 
 @Composable
@@ -30,6 +35,7 @@ fun LoginScreen(
 ) {
     val focusManager = LocalFocusManager.current
     var mostrarPassword by remember { mutableStateOf(value = false) }
+    val isDark = isSystemInDarkTheme()
 
     Scaffold { paddingValues ->
         Column(
@@ -40,7 +46,14 @@ fun LoginScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Induztek", style = MaterialTheme.typography.headlineMedium)
+            Image(
+                painter = painterResource(
+                    id = if (isDark) R.drawable.logo_induztec_modo_oscuro else R.drawable.logo_induztec
+                ),
+                contentDescription = "Logo Induztek",
+                modifier = Modifier.height(100.dp),
+                contentScale = ContentScale.Fit
+            )
             Text(
                 "Registro de Terreno",
                 style = MaterialTheme.typography.bodyLarge,
