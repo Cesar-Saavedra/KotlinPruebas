@@ -13,10 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.example.appnombre_grupo1.model.EstadoComponente
-import com.example.appnombre_grupo1.model.MantenimientoState
-import com.example.appnombre_grupo1.model.PruebasElectricasState
-import com.example.appnombre_grupo1.model.RegistroGuardado
+import com.example.appnombre_grupo1.data.model.EstadoComponente
+import com.example.appnombre_grupo1.data.model.MantenimientoState
+import com.example.appnombre_grupo1.data.model.PruebasElectricasState
+import com.example.appnombre_grupo1.data.model.RegistroGuardado
 import com.example.appnombre_grupo1.ui.components.FotoArchivo
 import com.example.appnombre_grupo1.ui.utils.formatearFecha
 
@@ -81,7 +81,7 @@ private fun DetalleMantenimiento(estado: MantenimientoState) {
 @Composable
 private fun DetallePruebas(estado: PruebasElectricasState) {
     Seccion("Mediciones") {
-        Dato("Tensión de prueba de aislamiento", estado.tensionPruebaAislamiento)
+        Dato("Tensión de prueba de aislamiento", conUnidad(estado.tensionPruebaAislamiento, "V"))
         Dato("Resistencia de aislamiento", conUnidad(estado.resistenciaAislamientoMOhm, "MΩ"))
         Dato("Resistencia de contacto", conUnidad(estado.resistenciaContactoMicroOhm, "µΩ"))
         Dato("Voltaje", conUnidad(estado.voltajeLineaV, "V"))
@@ -100,16 +100,16 @@ private fun DetallePruebas(estado: PruebasElectricasState) {
 @Composable
 private fun Historial(registro: RegistroGuardado) {
     Seccion("Historial de cambios") {
+        Dato(
+            "Creado el ${formatearFecha(registro.fechaMillis)}",
+            "por ${registro.tecnicoUsername} (@${registro.tecnicoUsername})",
+        )
         registro.ediciones.forEach { edicion ->
             Dato(
                 "Editado el ${formatearFecha(edicion.fechaMillis)} por ${edicion.editorNombre} (@${edicion.editorUsername})",
                 "Cambió: ${edicion.cambios.joinToString(", ")}",
             )
         }
-        Dato(
-            "Creado el ${formatearFecha(registro.fechaMillis)}",
-            "por ${registro.datosGenerales.tecnico} (@${registro.tecnicoUsername})",
-        )
     }
 }
 

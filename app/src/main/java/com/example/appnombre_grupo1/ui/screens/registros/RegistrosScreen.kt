@@ -12,8 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.appnombre_grupo1.model.RegistroGuardado
-import com.example.appnombre_grupo1.model.TipoRegistro
+import com.example.appnombre_grupo1.data.model.RegistroGuardado
+import com.example.appnombre_grupo1.data.model.TipoRegistro
 import com.example.appnombre_grupo1.ui.utils.formatearFecha
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +91,7 @@ fun RegistrosScreen(
                                         // Aviso de la última edición o del archivado
                                         val aviso = registro.archivado?.let {
                                             "Archivado el ${formatearFecha(it.fechaMillis)} por ${it.porNombre}"
-                                        } ?: registro.ediciones.firstOrNull()?.let {
+                                        } ?: registro.ediciones.lastOrNull()?.let {
                                             "Editado el ${formatearFecha(it.fechaMillis)} por ${it.editorNombre}"
                                         }
                                         aviso?.let {

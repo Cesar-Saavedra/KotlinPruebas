@@ -1,121 +1,111 @@
 # Induztek – Registro de Terreno
 
-Aplicación Android para registrar en terreno los **protocolos de mantenimiento** y las **pruebas eléctricas** de equipos eléctricos (transformadores, tableros, celdas, etc.) instalados en las instalaciones de los clientes de la empresa.
+Aplicación Android profesional desarrollada para registrar en terreno los **protocolos de mantenimiento** y las **pruebas eléctricas** de equipos eléctricos (transformadores, tableros, celdas de media tensión, etc.) instalados en las instalaciones de los clientes.
 
-El técnico elige el cliente, la instalación y el equipo desde listas definidas por un administrador, verifica con GPS que está en la instalación, completa el protocolo (con foto opcional) y lo guarda en el teléfono. El administrador gestiona clientes, usuarios y registros, y puede revisar el historial de cambios de cada registro.
+La aplicación opera en conjunto con un microservicio backend desarrollado en **Spring Boot** con base de datos **PostgreSQL**, desplegado en la nube (**Render**).
 
-Desarrollada en **Kotlin** con **Jetpack Compose**, arquitectura **MVVM** y base de datos local **SQLite (Room)**.
+---
 
-## Estudiantes
+## 1. Nombre del Proyecto
+- **Nombre de la App:** Induztek – Registro de Terreno
 
+---
+
+## 2. Integrantes del Grupo
 - César Saavedra
 - Emilio Rojo
 
-## Funcionalidades implementadas
+---
 
-### Inicio de sesión y roles
-- Login con usuario y contraseña. Las contraseñas se guardan como hash SHA-256, nunca en texto plano.
-- La sesión queda abierta al cerrar la app, hasta que el usuario cierra sesión.
-- Dos roles: **Administrador** y **Técnico**. Cada uno entra a su propia pantalla de inicio.
+## 3. Funcionalidades Principales
 
-### Técnico
-- **Nuevo registro de terreno:**
-  - Cliente, instalación y tipo de equipo se eligen desde listas dependientes: cada lista muestra solo las opciones de lo elegido en la anterior.
-  - El campo "Técnico a cargo" se completa automáticamente con el usuario que inició sesión.
-- **Verificación GPS:**
-  - Para registrar, el técnico debe estar a 100 m o menos de la instalación.
-  - Con **Auto-detectar**, la app elige sola la instalación más cercana.
-- **Protocolo de mantenimiento:**
-  - Estado (Bueno / Regular / Malo / N/A) y observaciones de 7 componentes.
-  - **Foto** tomada con la cámara o elegida desde la galería.
-- **Protocolo de pruebas eléctricas:** mediciones de aislamiento, contacto, voltaje y corriente, y un veredicto (Aprobado / Observado / Rechazado).
-- **Comparación con el registro anterior** del mismo equipo mientras se completa el formulario.
-- **Registros anteriores:** listado con filtros por tipo y detalle completo de cada registro.
-- **Edición de registros guardados:** cada cambio queda en el historial con fecha, hora, quién lo hizo y qué campos se modificaron.
-- Animación de carga al guardar y mensaje de confirmación "Registro guardado".
+### Autenticación y Control de Roles
+- **Login seguro:** Validación mediante API REST (con fallback local cifrado en Room con SHA-256).
+- **Persistencia de sesión:** Mantiene la sesión activa hasta que el usuario decida cerrarla explícitamente.
+- **Roles diferenciados:**
+  - **Administrador:** Acceso completo a gestión de clientes, instalaciones, equipos, usuarios, revisión de historial y archivado/restauración de registros.
+  - **Técnico:** Realización de nuevos registros de mantenimiento y pruebas eléctricas con validación por GPS y comparación con registros anteriores del mismo equipo.
 
-### Administrador
-- **Clientes:** crear, editar y eliminar clientes, sus instalaciones (con coordenadas GPS) y los tipos de equipo de cada instalación.
-- **Usuarios:** crear, editar y eliminar técnicos y administradores. Un administrador no puede eliminarse ni quitarse el rol a sí mismo.
-- **Registros anteriores:** revisar y editar los registros de todos los técnicos.
-- **Archivar en vez de eliminar:**
-  - Los registros "eliminados" pasan a la sección **Archivados**, que solo ven los administradores.
-  - Desde ahí se pueden **restaurar**.
+### Módulo Técnico (Terreno)
+- **Selección jerárquica:** Clientes, instalaciones y tipos de equipo desplegados en listas dependientes filtradas en tiempo real.
+- **Verificación GPS (Radio de 100m):** Obliga al técnico a encontrarse a menos de 100 metros de la instalación geográfica del cliente, incluyendo opción de **Auto-detectar** instalación cercana.
+- **Protocolos de Mantenimiento:** Evaluación de 7 componentes críticos (estado Bueno, Regular, Malo, N/A), observaciones detalladas y captura de **fotografía** (cámara o galería).
+- **Pruebas Eléctricas:** Medición de resistencia de aislamiento, resistencia de contacto, voltaje de línea, corriente de carga y veredicto técnico (Aprobado, Observado, Rechazado).
+- **Historial y Edición:** Consulta de registros anteriores, comparación con mediciones previas del equipo y edición de registros con trazabilidad de cambios.
 
-### Datos
-- Todo se guarda en el teléfono en una base de datos **SQLite con Room**, con 8 tablas relacionadas.
-- Las **migraciones** de la base de datos conservan los datos al actualizar la app.
-- Los formularios no pierden lo escrito al **girar el teléfono**, porque el estado vive en los ViewModel.
+### Módulo Administrador
+- **Gestión de Clientes e Instalaciones:** Creación, edición y eliminación de clientes, sus instalaciones (con latitud/longitud) y tipos de equipo.
+- **Gestión de Usuarios:** Creación, modificación de roles y contraseñas de técnicos y administradores.
+- **Eliminación Lógica (Archivado):** Los registros archivados no se eliminan permanentemente, sino que pasan a una bandeja de **Archivados** mediante endpoints dedicados, con posibilidad de ser restaurados.
 
-## Tecnologías
+---
 
-| Tecnología | Uso |
-|---|---|
-| Kotlin | Lenguaje |
-| Jetpack Compose + Material 3 | Interfaz de usuario |
-| MVVM (ViewModel + StateFlow) | Arquitectura |
-| Navigation Compose | Navegación entre pantallas |
-| Room (SQLite) + KSP | Base de datos local |
-| Corrutinas y Flow | Tareas en segundo plano y datos reactivos |
-| Activity Result API + FileProvider | Cámara y galería |
-| LocationManager | Ubicación GPS |
-| SharedPreferences | Sesión iniciada |
+## 4. Endpoints Utilizados (API REST / Microservicio Spring Boot con PostgreSQL)
 
-## Estructura del proyecto
+El backend se encuentra desplegado y alojado en **Render**:
+- **URL Base:** `https://induztekbackend.onrender.com/`
 
-```
-app/src/main/java/com/example/appnombre_grupo1/
-├── MainActivity.kt          Punto de entrada de la app
-├── InduztekApp.kt           Clase Application (crea el AppContainer)
-├── di/                      AppContainer: base de datos y repositorios compartidos
-├── model/                   MODEL: datos, validación, repositorios y Room
-│   ├── database/            Entidades (tablas), DAOs, base de datos y migraciones
-│   ├── repository/          Repositorios (usuarios, clientes, registros, fotos)
-│   └── validation/          Validación de formularios
-├── viewmodels/              VIEWMODEL: estado y lógica de cada pantalla
-├── navigation/              Rutas y NavHost
-└── ui/                      VIEW: pantallas y componentes en Compose
-    ├── screens/             Login, formularios, administración y registros
-    ├── components/          Componentes reutilizables (selectores, foto, permisos)
-    └── utils/               Ubicación GPS y formato de fechas
-```
+### Resumen de Endpoints del Microservicio:
+1. **Autenticación:**
+   - `POST /api/auth/login` – Autenticación de usuarios (retorna token, id, username y rol).
+2. **Usuarios:**
+   - `GET /api/usuarios` – Obtener listado de usuarios.
+   - `POST /api/usuarios` – Crear nuevo usuario.
+   - `PUT /api/usuarios/{id}` – Actualizar usuario existente.
+   - `DELETE /api/usuarios/{id}` – Eliminar usuario.
+3. **Clientes e Instalaciones:**
+   - `GET /api/clientes` – Listar clientes con instalaciones y tipos de equipo.
+   - `POST /api/clientes` – Guardar o actualizar cliente e instalaciones.
+   - `DELETE /api/clientes/{id}` – Eliminar cliente.
+4. **Registros de Terreno (Mantenimientos y Pruebas):**
+   - `GET /api/registros?archived=false` – Obtener registros activos.
+   - `GET /api/registros?archived=true` – Obtener registros archivados.
+   - `POST /api/registros` – Crear nuevo registro de terreno (mantenimiento o pruebas eléctricas).
+   - `PUT /api/registros/{id}` – Actualizar registro existente.
+5. **Archivado y Restauración:**
+   - `PUT /api/registros/archive/{id}` – Archivar registro (eliminación lógica).
+   - `PUT /api/registros/restore/{id}` – Restaurar registro archivado.
 
-## Pasos para ejecutar
+---
 
-### Requisitos
-- **Android Studio** en una versión reciente, compatible con Android Gradle Plugin 9.3. Si al abrir el proyecto pide actualizar, hay que aceptar.
-- **Android SDK 37**. Android Studio ofrece instalarlo al sincronizar el proyecto.
-- Un teléfono o emulador con **Android 8.1 (API 27) o superior**.
+## 5. Pasos para Ejecutar
 
-### Ejecutar
-1. Clonar el repositorio:
+### Requisitos Técnicos
+- **Android Studio** (versión reciente compatible con AGP 9.3).
+- **Android SDK 37**.
+- Dispositivo físico o emulador con **Android 8.1 (API 27) o superior**.
+
+### Usuarios y Credenciales por Defecto
+Al iniciar la aplicación por primera vez, se inicializan automáticamente los datos de prueba (incluyendo los clientes *Jumbo* y *Falabella*) con los siguientes usuarios:
+
+| Rol | Usuario | Contraseña |
+|---|---|---|
+| **Administrador** | `admin` | `admin` |
+| **Técnico** | `user` | `user` |
+
+### Instrucciones de Ejecución
+1. Clonar el repositorio del proyecto:
    ```bash
    git clone https://github.com/Cesar-Saavedra/KotlinPruebas.git
    ```
-2. En Android Studio: **File → Open** y seleccionar la carpeta `KotlinPruebas`.
-3. Esperar a que termine la sincronización de Gradle, o ejecutar **File → Sync Project with Gradle Files**.
-4. Elegir un emulador o conectar un teléfono con la depuración USB activada.
-5. Presionar **Run ▶** (`Shift + F10`).
+2. Abrir **Android Studio** y seleccionar **File → Open**, eligiendo la carpeta del proyecto clonado.
+3. Esperar a que Gradle sincronice las dependencias.
+4. Conectar un dispositivo físico con depuración USB habilitada o iniciar un emulador Android (con API 27+).
+5. Hacer clic en el botón **Run ▶** (`Shift + F10`) en Android Studio.
 
-### Usuarios de prueba
-La primera vez que se abre la app se crean estos usuarios y los clientes de prueba **Jumbo** y **Falabella**, cada uno con dos instalaciones con coordenadas GPS:
+---
 
-| Usuario | Contraseña | Rol |
-|---|---|---|
-| `admin` | `admin` | Administrador |
-| `user` | `user` | Técnico |
+## 6. Evidencias, Artefactos y Control de Versiones
 
-### Probar la cámara y el GPS en el emulador
-- **Cámara:**
-  - En el **Device Manager**, el emulador debe tener la cámara configurada como *Emulated* o *VirtualScene*.
-  - Al tocar "Tomar foto", hay que aceptar el permiso de cámara.
-- **GPS:**
-  1. En el emulador, abrir **Extended controls (···) → Location**.
-  2. Fijar una ubicación cercana a una instalación de prueba, por ejemplo Jumbo Costanera Center: `-33.4173, -70.6062`.
-  3. En el formulario, presionar **Auto-detectar** y aceptar el permiso de ubicación.
+### Código Fuente – App Móvil (Android)
+- **Repositorio:** [GitHub - App Móvil (Kotlin / Compose)](https://github.com/Cesar-Saavedra/KotlinPruebas)
+- **Historial de Commits:** En el repositorio se puede verificar la trazabilidad y autoría de los commits realizados de forma colaborativa por **César Saavedra** y **Emilio Rojo**.
 
-### Solución de problemas
-- **La app se cierra al abrirla con un error de migración (`A migration from X to Y was required`):**
-  - La base de datos del emulador quedó de una versión de prueba.
-  - Hay que desinstalar la app del emulador, o ir a *Settings → Apps → la app → Storage → Clear data*, y volver a ejecutar.
-- **Error de compilación de Room o KSP:** ejecutar **Build → Clean Project** y luego **Build → Rebuild Project**.
+### Código Fuente – Microservicio Backend (Spring Boot + PostgreSQL)
+- **Repositorio Backend:** [GitHub - Microservicio Spring Boot](https://github.com/MiloRoNu/InduztekBackend) *(o repositorio correspondiente del microservicio)*.
+- **Base de Datos:** PostgreSQL alojada en la nube (Render).
+- **Trazabilidad:** El historial de commits refleja el desarrollo conjunto de los endpoints REST, seguridad, migraciones y conexión con PostgreSQL.
+
+### APK Firmado y Llave de Firma (`.jks`)
+- **APK Release Firmado:** Generado en `app/release/app-release.apk` (o `app/build/outputs/apk/release/app-release.apk`).
+- **Llave de Firma (`firmaInduztek.jks`):** Generada mediante Android Studio (*Build → Generate Signed Bundle / APK*), ubicada de forma segura para la firma digital de la aplicación en producción.
