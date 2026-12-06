@@ -76,9 +76,9 @@ fun AdminInicioScreen(
             ) {
                 Image(
                     painter = painterResource(
-                        id = if (isDark) com.example.appnombre_grupo1.R.drawable.logo_induztec_modo_oscuro else R.drawable.logo_induztec
+                        id = if (isDark) com.example.appnombre_grupo1.R.drawable.icono_induztec_modo_oscuro else R.drawable.icono_induztec
                     ),
-                    contentDescription = "Logo Induztek",
+                    contentDescription = "Icono Induztek",
                     modifier = Modifier.height(25.dp),
                     contentScale = ContentScale.Fit
                 )
