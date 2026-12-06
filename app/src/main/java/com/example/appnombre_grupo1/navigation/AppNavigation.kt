@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,10 +22,7 @@ import com.example.appnombre_grupo1.data.model.Cliente
 import com.example.appnombre_grupo1.data.model.RegistroGuardado
 import com.example.appnombre_grupo1.data.model.RolUsuario
 import com.example.appnombre_grupo1.data.model.Usuario
-import com.example.appnombre_grupo1.ui.screens.HomeScreen
 import com.example.appnombre_grupo1.ui.screens.LoginScreen
-import com.example.appnombre_grupo1.ui.screens.ProfileScreen
-import com.example.appnombre_grupo1.ui.screens.SettingsScreen
 import com.example.appnombre_grupo1.ui.screens.admin.AdminInicioScreen
 import com.example.appnombre_grupo1.ui.screens.admin.ClienteFormScreen
 import com.example.appnombre_grupo1.ui.screens.admin.ClientesScreen
@@ -50,6 +48,13 @@ import android.util.Log
 // Pantalla de inicio que corresponde a cada rol
 private fun inicioSegunRol(usuario: Usuario): Screen =
     if (usuario.rol == RolUsuario.ADMINISTRADOR) Screen.AdminHome else Screen.Form
+
+fun NavHostController.safePopBackStack() {
+    if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED &&
+        previousBackStackEntry != null ) {
+        popBackStack()
+    }
+}
 
 // Único grafo de navegación de la app: conecta cada pantalla (View) con su ViewModel
 @Composable
@@ -83,6 +88,16 @@ fun AppNavigation(
         sesionLeida.usuario?.let { inicioSegunRol(it).route } ?: Screen.Login.route
     }
 
+    val buscandoUbicacion by clientesViewModel.buscandoUbicacion.collectAsState()
+
+    val guardandoCliente by clientesViewModel.guardando.collectAsState()
+    val guardandoUsuario by usuariosViewModel.guardando.collectAsState()
+    val eliminandoCliente by clientesViewModel.eliminando.collectAsState()
+    val eliminandoUsuario by usuariosViewModel.eliminando.collectAsState()
+    val refrescandoCliente by clientesViewModel.sincronizando.collectAsState()
+    val refrescandoUsuario by usuariosViewModel.sincronizando.collectAsState()
+    val refrescandoRegistros by registrosViewModel.sincronizando.collectAsState()
+
     // Observa los eventos de navegación emitidos por el MainViewModel
     LaunchedEffect(navController) {
         mainViewModel.navigationEvents.collectLatest { event ->
@@ -102,7 +117,7 @@ fun AppNavigation(
                         restoreState = true
                     }
                 }
-                is NavigationEvent.PopBackStack -> navController.popBackStack()
+                is NavigationEvent.PopBackStack -> navController.safePopBackStack()
                 is NavigationEvent.NavigateUp -> navController.navigateUp()
             }
         }
@@ -272,6 +287,7 @@ fun AppNavigation(
             }
             ClientesScreen(
                 clientes = clientes,
+                estaRefrescando = refrescandoCliente,
                 onClienteClick = { cliente: Cliente ->
                     clientesViewModel.editarCliente(cliente)
                     mainViewModel.navigateTo(Screen.ClienteForm)
@@ -280,6 +296,7 @@ fun AppNavigation(
                     clientesViewModel.nuevoCliente()
                     mainViewModel.navigateTo(Screen.ClienteForm)
                 },
+                onRefresh = clientesViewModel::refrescar,
                 onBackClick = mainViewModel::navigateBack,
             )
         }
@@ -289,6 +306,9 @@ fun AppNavigation(
 
             ClienteFormScreen(
                 state = form,
+                buscandoUbicacion = buscandoUbicacion,
+                guardando = guardandoCliente,
+                eliminando = eliminandoCliente,
                 onNombreChange = clientesViewModel::actualizarNombre,
                 onNuevaInstalacionChange = clientesViewModel::actualizarNuevaInstalacion,
                 onAgregarInstalacion = clientesViewModel::agregarInstalacion,
@@ -316,6 +336,7 @@ fun AppNavigation(
 
             UsuariosScreen(
                 usuarios = usuarios,
+                estaRefrescando = refrescandoUsuario,
                 usernameActual = usuarioActual?.username.orEmpty(),
                 onUsuarioClick = { usuario ->
                     usuariosViewModel.editarUsuario(usuario, usuarioActual?.username.orEmpty())
@@ -326,6 +347,7 @@ fun AppNavigation(
                     mainViewModel.navigateTo(Screen.UsuarioForm)
                 },
                 onBackClick = mainViewModel::navigateBack,
+                onRefresh = usuariosViewModel::refrescar,
             )
         }
 
@@ -334,6 +356,8 @@ fun AppNavigation(
 
             UsuarioFormScreen(
                 state = form,
+                guardando = guardandoUsuario,
+                eliminando = eliminandoUsuario,
                 onUsernameChange = usuariosViewModel::actualizarUsername,
                 onNombreChange = usuariosViewModel::actualizarNombre,
                 onRolChange = usuariosViewModel::actualizarRol,
@@ -354,8 +378,10 @@ fun AppNavigation(
 
             RegistrosScreen(
                 registros = registros,
+                estaRefrescando = refrescandoRegistros,
                 onRegistroClick = verRegistro,
                 onBackClick = mainViewModel::navigateBack,
+                onRefresh = registrosViewModel::refrescar,
             )
         }
 
@@ -365,8 +391,10 @@ fun AppNavigation(
 
             RegistrosScreen(
                 registros = archivados,
+                estaRefrescando = refrescandoRegistros,
                 onRegistroClick = verRegistro,
                 onBackClick = mainViewModel::navigateBack,
+                onRefresh = registrosViewModel::refrescar,
                 titulo = "Archivados",
                 textoVacio = "No hay registros archivados",
             )
@@ -405,18 +433,7 @@ fun AppNavigation(
             }
         }
 
-        // Pantallas generales
-        composable(Screen.Home.route) {
-            HomeScreen(viewModel = mainViewModel)
-        }
 
-        composable(Screen.Profile.route) {
-            ProfileScreen(viewModel = mainViewModel)
-        }
-
-        composable(Screen.Settings.route) {
-            SettingsScreen(viewModel = mainViewModel)
-        }
     }
 }
 

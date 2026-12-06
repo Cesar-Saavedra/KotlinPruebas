@@ -32,6 +32,15 @@ class ClientesViewModel(application: Application) : AndroidViewModel(application
     private val _sincronizando = MutableStateFlow(false)
     val sincronizando: StateFlow<Boolean> = _sincronizando.asStateFlow()
 
+    private val _buscandoUbicacion = MutableStateFlow(false)
+    val buscandoUbicacion: StateFlow<Boolean> = _buscandoUbicacion.asStateFlow()
+
+    private val _guardando = MutableStateFlow(false)
+    val guardando: StateFlow<Boolean> = _guardando.asStateFlow()
+
+    private val _eliminando = MutableStateFlow(false)
+    val eliminando: StateFlow<Boolean> = _eliminando.asStateFlow()
+
     init {
         refrescar()
     }
@@ -144,7 +153,9 @@ class ClientesViewModel(application: Application) : AndroidViewModel(application
 
     // Usa el contexto de la aplicación para no retener la pantalla en memoria
     fun capturarUbicacionActualInstalacion(instalacionNombre: String) {
+        _buscandoUbicacion.value = true
         UbicacionUtils.obtenerUbicacionActual(getApplication<Application>()) { ubicacion, error ->
+            _buscandoUbicacion.value = false
             if (ubicacion != null) {
                 actualizarCoordenadasInstalacion(instalacionNombre, ubicacion.latitud, ubicacion.longitud)
             } else if (error != null) {
@@ -176,6 +187,7 @@ class ClientesViewModel(application: Application) : AndroidViewModel(application
         }
 
         viewModelScope.launch {
+            _guardando.value = true
             try {
                 repository.guardar(
                     Cliente(
@@ -190,6 +202,8 @@ class ClientesViewModel(application: Application) : AndroidViewModel(application
                 _form.update {
                     it.copy(error = e.message ?: "Error al guardar el cliente")
                 }
+            } finally {
+                _guardando.value = false
             }
         }
     }
@@ -198,12 +212,15 @@ class ClientesViewModel(application: Application) : AndroidViewModel(application
     fun eliminar() {
         val id = _form.value.id ?: return
         viewModelScope.launch {
+            _eliminando.value = true
             try {
                 repository.eliminar(id)
             } catch (e: Exception) {
                 _form.update {
                     it.copy(error = e.message ?: "Error al eliminar el cliente")
                 }
+            } finally {
+                _eliminando.value = false
             }
         }
     }

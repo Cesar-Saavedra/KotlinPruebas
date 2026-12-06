@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.appnombre_grupo1.data.model.ClienteForm
 import com.example.appnombre_grupo1.data.model.Instalacion
+import com.example.appnombre_grupo1.ui.components.CargandoOverlay
 import com.example.appnombre_grupo1.ui.components.rememberAccionConPermisoUbicacion
 
 // Campo de texto con un botón para agregar lo escrito
@@ -85,6 +86,7 @@ private fun aCoordenada(texto: String): Double? = texto.trim().replace(',', '.')
 private fun TarjetaInstalacion(
     instalacion: Instalacion,
     nuevoTipoEquipo: String,
+    buscandoUbicacion: Boolean = false,
     onNuevoTipoEquipoChange: (String) -> Unit,
     onAgregarTipoEquipo: () -> Unit,
     onQuitarTipoEquipo: (String) -> Unit,
@@ -141,11 +143,32 @@ private fun TarjetaInstalacion(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    TextButton(
-                        onClick = onCapturarGps,
-                        modifier = Modifier.align(Alignment.End)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("📍 Capturar GPS Actual", style = MaterialTheme.typography.labelMedium)
+                        // Al principio (izquierda)
+                        if (buscandoUbicacion) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            // Mantiene el espacio cuando no busca GPS para que el botón no salte de posición
+                            Spacer(modifier = Modifier.size(20.dp))
+                        }
+
+                        // Al final (derecha)
+                        OutlinedButton(
+                            onClick = onCapturarGps,
+                            enabled = !buscandoUbicacion,
+                        ) {
+                            Text(
+                                "📍 Capturar GPS Actual",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
             }
@@ -187,6 +210,9 @@ private fun TarjetaInstalacion(
 @Composable
 fun ClienteFormScreen(
     state: ClienteForm,
+    buscandoUbicacion: Boolean = false,
+    guardando: Boolean = false,
+    eliminando: Boolean = false,
     onNombreChange: (String) -> Unit,
     onNuevaInstalacionChange: (String) -> Unit,
     onAgregarInstalacion: () -> Unit,
@@ -255,6 +281,7 @@ fun ClienteFormScreen(
                     TarjetaInstalacion(
                         instalacion = instalacion,
                         nuevoTipoEquipo = state.nuevoTipoEquipo[instalacion.nombre].orEmpty(),
+                        buscandoUbicacion = buscandoUbicacion,
                         onNuevoTipoEquipoChange = { onNuevoTipoEquipoChange(instalacion.nombre, it) },
                         onAgregarTipoEquipo = { onAgregarTipoEquipo(instalacion.nombre) },
                         onQuitarTipoEquipo = { onQuitarTipoEquipo(instalacion.nombre, it) },
@@ -305,4 +332,12 @@ fun ClienteFormScreen(
             },
         )
     }
+    if (guardando) {
+        CargandoOverlay(mensaje = "Guardando cliente...")
+    }
+
+    if (eliminando) {
+        CargandoOverlay(mensaje = "Eliminando cliente...")
+    }
+
 }

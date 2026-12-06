@@ -3,11 +3,14 @@ package com.example.appnombre_grupo1.ui.screens.registros
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,8 +23,10 @@ import com.example.appnombre_grupo1.ui.utils.formatearFecha
 @Composable
 fun RegistrosScreen(
     registros: List<RegistroGuardado>,
+    estaRefrescando: Boolean = false,
     onRegistroClick: (RegistroGuardado) -> Unit,
     onBackClick: () -> Unit,
+    onRefresh: () -> Unit,
     // La misma pantalla muestra los registros activos y los archivados
     titulo: String = "Registros anteriores",
     textoVacio: String = "No hay registros guardados",
@@ -42,78 +47,87 @@ fun RegistrosScreen(
             )
         },
     ) { padding ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = estaRefrescando,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize(),
             ) {
-                FilterChip(
-                    selected = filtro == null,
-                    onClick = { filtro = null },
-                    label = { Text("Todos") },
-                )
-                TipoRegistro.entries.forEach { tipo ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     FilterChip(
-                        selected = filtro == tipo,
-                        onClick = { filtro = tipo },
-                        label = { Text(tipo.label) },
+                        selected = filtro == null,
+                        onClick = { filtro = null },
+                        label = { Text("Todos") },
                     )
+                    TipoRegistro.entries.forEach { tipo ->
+                        FilterChip(
+                            selected = filtro == tipo,
+                            onClick = { filtro = tipo },
+                            label = { Text(tipo.label) },
+                        )
+                    }
                 }
-            }
 
-            if (visibles.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(textoVacio)
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(visibles, key = { it.id }) { registro ->
-                        val datos = registro.datosGenerales
-                        OutlinedCard(onClick = { onRegistroClick(registro) }, modifier = Modifier.fillMaxWidth()) {
-                            ListItem(
-                                headlineContent = { Text("${datos.cliente} · ${datos.instalacion}") },
-                                supportingContent = {
-                                    Column {
-                                        Text(
-                                            "${registro.tipo.label} · ${datos.tipoEquipo} ${datos.codigoEquipo}\n" +
-                                                "${datos.tecnico} · ${formatearFecha(registro.fechaMillis)}",
-                                        )
-                                        // Aviso de la última edición o del archivado
-                                        val aviso = registro.archivado?.let {
-                                            "Archivado el ${formatearFecha(it.fechaMillis)} por ${it.porNombre}"
-                                        } ?: registro.ediciones.lastOrNull()?.let {
-                                            "Editado el ${formatearFecha(it.fechaMillis)} por ${it.editorNombre}"
-                                        }
-                                        aviso?.let {
+                if (visibles.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(textoVacio)
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(visibles, key = { it.id }) { registro ->
+                            val datos = registro.datosGenerales
+                            OutlinedCard(onClick = { onRegistroClick(registro) }, modifier = Modifier.fillMaxWidth()) {
+                                ListItem(
+                                    headlineContent = { Text("${datos.cliente} · ${datos.instalacion}") },
+                                    supportingContent = {
+                                        Column {
                                             Text(
-                                                it,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.tertiary,
+                                                "${registro.tipo.label} · ${datos.tipoEquipo} ${datos.codigoEquipo}\n" +
+                                                        "${datos.tecnico} · ${formatearFecha(registro.fechaMillis)}",
                                             )
+                                            // Aviso de la última edición o del archivado
+                                            val aviso = registro.archivado?.let {
+                                                "Archivado el ${formatearFecha(it.fechaMillis)} por ${it.porNombre}"
+                                            } ?: registro.ediciones.lastOrNull()?.let {
+                                                "Editado el ${formatearFecha(it.fechaMillis)} por ${it.editorNombre}"
+                                            }
+                                            aviso?.let {
+                                                Text(
+                                                    it,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.tertiary,
+                                                )
+                                            }
                                         }
-                                    }
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        imageVector = if (registro.tipo == TipoRegistro.MANTENIMIENTO) {
-                                            Icons.Default.Build
-                                        } else {
-                                            Icons.Default.ElectricBolt
-                                        },
-                                        contentDescription = registro.tipo.label,
-                                    )
-                                },
-                            )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            imageVector = if (registro.tipo == TipoRegistro.MANTENIMIENTO) {
+                                                Icons.Default.Build
+                                            } else {
+                                                Icons.Default.ElectricBolt
+                                            },
+                                            contentDescription = registro.tipo.label,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }

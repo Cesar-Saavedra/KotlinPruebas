@@ -32,6 +32,7 @@ class RegistrosViewModel(application: Application) : AndroidViewModel(applicatio
     private val _errorSincronizacion = MutableStateFlow<String?>(null)
     val errorSincronizacion: StateFlow<String?> = _errorSincronizacion.asStateFlow()
 
+
     // Se guarda solo el id del registro abierto; el detalle se busca en las listas, así
     // se actualiza solo cuando el registro se edita, se archiva o se restaura
     private val idSeleccionado = MutableStateFlow<String?>(null)

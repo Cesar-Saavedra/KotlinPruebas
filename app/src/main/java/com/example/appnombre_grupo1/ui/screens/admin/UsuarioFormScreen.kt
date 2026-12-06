@@ -18,11 +18,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.appnombre_grupo1.data.model.RolUsuario
 import com.example.appnombre_grupo1.data.model.UsuarioForm
+import com.example.appnombre_grupo1.ui.components.CargandoOverlay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UsuarioFormScreen(
     state: UsuarioForm,
+    guardando: Boolean = false,
+    eliminando: Boolean = false,
     onUsernameChange: (String) -> Unit,
     onNombreChange: (String) -> Unit,
     onRolChange: (RolUsuario) -> Unit,
@@ -154,5 +157,11 @@ fun UsuarioFormScreen(
                 TextButton(onClick = { confirmarEliminar = false }) { Text("Cancelar") }
             },
         )
+    }
+    if (guardando) {
+        CargandoOverlay(mensaje = "Guardando usuario...")
+    }
+    if (eliminando) {
+        CargandoOverlay(mensaje = "Eliminando usuario...")
     }
 }

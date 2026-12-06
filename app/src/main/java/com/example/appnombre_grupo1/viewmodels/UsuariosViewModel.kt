@@ -30,6 +30,12 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
     private val _sincronizando = MutableStateFlow(false)
     val sincronizando: StateFlow<Boolean> = _sincronizando.asStateFlow()
 
+    private val _guardando = MutableStateFlow(false)
+    val guardando: StateFlow<Boolean> = _guardando.asStateFlow()
+
+    private val _eliminando = MutableStateFlow(false)
+    val eliminando: StateFlow<Boolean> = _eliminando.asStateFlow()
+
     init {
         refrescar()
     }
@@ -104,6 +110,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         }
 
         viewModelScope.launch {
+            _guardando.value = true
             try {
                 Log.d("GUARDAR_DEBUG", "formNombre=${form.nombre}, idExistente=$idExistente")
                 repository.guardarUsuario(
@@ -119,6 +126,8 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
                 _form.update {
                     it.copy(error = e.message ?: "Error al guardar el usuario")
                 }
+            } finally {
+                _guardando.value = false
             }
         }
         return true
@@ -129,12 +138,15 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         val form = _form.value
         if (!form.esNuevo && !form.esUsuarioActual) {
             viewModelScope.launch {
+                _eliminando.value = true
                 try {
                     repository.eliminarUsuario(form.username)
                 } catch (e: Exception) {
                     _form.update {
                         it.copy(error = e.message ?: "Error al eliminar el usuario")
                     }
+                } finally {
+                    _eliminando.value = false
                 }
             }
         }
