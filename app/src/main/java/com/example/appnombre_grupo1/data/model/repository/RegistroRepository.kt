@@ -61,9 +61,15 @@ class RegistroRepository(
 
             val activosRemotos = activosResp.body().orEmpty()
             val archivadosRemotos = archivadosResp.body().orEmpty()
+            val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
+            val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
+                responseUsuario.body() ?: emptyList()
+            } else {
+                emptyList()
+            }
 
             (activosRemotos + archivadosRemotos).forEach { dto ->
-                val remoto = dto.aRegistroGuardado()
+                val remoto = dto.aRegistroGuardado(usuarios)
                 val existente = dao.obtenerPorId(remoto.id)?.toModel()
 
                 val obsLocal =
@@ -170,7 +176,7 @@ class RegistroRepository(
     suspend fun archivar(registroId: String, administrador: Usuario) {
         dao.archivar(registroId, administrador.username, administrador.nombre, System.currentTimeMillis())
         try {
-            apiService.archivarRegistro(registroId)
+            apiService.archivarRegistro(registroId, administrador.username)
         } catch (_: Exception) {
             // Queda archivado en Room; se podrá sincronizar después
         }
@@ -268,8 +274,14 @@ class RegistroRepository(
                 "Payload ubicacion -> facilityId=${requestDto.facilityId}, lat=${requestDto.latitudUsuario}, lon=${requestDto.longitudUsuario}"
             )
             val response = apiService.guardarRegistro(requestDto)
+            val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
+            val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
+                responseUsuario.body() ?: emptyList()
+            } else {
+                emptyList()
+            }
             if (response.isSuccessful) {
-                val registroServidor = response.body()?.aRegistroGuardado()
+                val registroServidor = response.body()?.aRegistroGuardado(usuarios)
                 if (registroServidor != null) {
                     dao.guardar(registroServidor.toEntity())
                 }
@@ -322,7 +334,15 @@ class RegistroRepository(
         try {
             val response = apiService.actualizarRegistro(original.id, dtoEdicion)
             if (response.isSuccessful) {
-                val remoto = response.body()?.aRegistroGuardado()
+
+                val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
+                val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
+                    responseUsuario.body() ?: emptyList()
+                } else {
+                    emptyList()
+                }
+
+                val remoto = response.body()?.aRegistroGuardado(usuarios)
                 if (remoto != null) {
                     val obsLocal = actualizado.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
                     val obsRemoto = remoto.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }

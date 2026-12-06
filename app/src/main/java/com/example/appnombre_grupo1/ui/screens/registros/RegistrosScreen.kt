@@ -99,7 +99,7 @@ fun RegistrosScreen(
                                         Column {
                                             Text(
                                                 "${registro.tipo.label} · ${datos.tipoEquipo} ${datos.codigoEquipo}\n" +
-                                                        "${datos.tecnico} · ${formatearFecha(registro.fechaMillis)}",
+                                                        "${registro.tecnicoNombre} · ${formatearFecha(registro.fechaMillis)}",
                                             )
                                             // Aviso de la última edición o del archivado
                                             val aviso = registro.archivado?.let {

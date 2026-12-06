@@ -8,6 +8,7 @@ import com.example.appnombre_grupo1.data.model.PruebasElectricasState
 import com.example.appnombre_grupo1.data.model.RegistroGuardado
 import com.example.appnombre_grupo1.data.model.TipoRegistro
 import com.example.appnombre_grupo1.data.model.VeredictoPrueba
+import com.example.appnombre_grupo1.data.model.EdicionRegistro
 import com.example.appnombre_grupo1.data.remote.dto.RegistroTerrenoResponseDto
 import com.example.appnombre_grupo1.data.model.Usuario
 import java.time.Instant
@@ -15,8 +16,20 @@ import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-fun RegistroTerrenoResponseDto.aRegistroGuardado(): RegistroGuardado {
+fun RegistroTerrenoResponseDto.aRegistroGuardado(usuarios: List<Usuario>): RegistroGuardado {
     val fechaMillis = parseFechaToMillis(createdAt)
+    val infoArchivo = if (archived) {
+        ArchivoRegistro(
+            fechaMillis = archivedAt?.let{ parseFechaToMillis(it) } ?: 0L,
+            porUsername = adminUsernameArchived.orEmpty(),
+            porNombre = resolverNombreTecnico(
+                username = adminUsernameArchived,
+                usuarios
+                ).orEmpty()
+        )
+    } else {
+        null
+    }
     val tienePruebaElectrica = electricalTest != null && maintenanceItems.isEmpty()
     val tipoRegistro = if (tienePruebaElectrica) {
         TipoRegistro.PRUEBAS_ELECTRICAS
@@ -30,8 +43,8 @@ fun RegistroTerrenoResponseDto.aRegistroGuardado(): RegistroGuardado {
 
     val tecnicoNombreResuelto = resolverNombreTecnico(
         username = technicianUsername,
-        technicianId = technicianId,
-    )
+        usuarios = usuarios
+    ).orEmpty()
 
     val datosGenerales = DatosGeneralesForm(
         cliente = clientName?.takeIf { it.isNotBlank() } ?: clientId.orEmpty(),
@@ -129,9 +142,10 @@ fun RegistroTerrenoResponseDto.aRegistroGuardado(): RegistroGuardado {
         tipo = tipoRegistro,
         fechaMillis = fechaMillis,
         tecnicoUsername = tecnicoUsernameResuelto,
+        tecnicoNombre = tecnicoNombreResuelto,
         mantenimiento = mantenimientoState,
         pruebas = pruebasState,
-        archivado = if (archived) ArchivoRegistro(fechaMillis = fechaMillis) else null,
+        archivado = infoArchivo,
     )
 }
 
@@ -205,17 +219,13 @@ private fun parseFechaToMillis(raw: String?): Long {
 
 private fun resolverNombreTecnico(
     username: String?,
-    technicianId: String?,
     usuarios: List<Usuario> = emptyList(),
-): String {
+): String? {
     val cleanUser = username?.trim().orEmpty()
-    val cleanId = technicianId?.trim().orEmpty()
 
     val encontrado = usuarios.firstOrNull { u ->
-        (cleanUser.isNotEmpty() && u.username.equals(cleanUser, ignoreCase = true)) ||
-                (cleanId.isNotEmpty() && u.id == cleanId)
+        (cleanUser.isNotEmpty() && u.username.equals(cleanUser, ignoreCase = true))
     }
 
     return encontrado?.nombre?.takeIf { it.isNotBlank() }
-        ?: cleanUser.ifEmpty { cleanId }
 }

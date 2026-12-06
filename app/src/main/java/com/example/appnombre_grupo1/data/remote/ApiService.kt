@@ -78,7 +78,7 @@ interface ApiService {
     // === Archivado y Restauración ===
 
     @PUT("/api/registros/archive/{id}")
-    suspend fun archivarRegistro(@Path("id") id: String): Response<EstadoArchivoRegistroDto>
+    suspend fun archivarRegistro(@Path("id") id: String, @Header("X-Current-User") currentUsername: String): Response<EstadoArchivoRegistroDto>
 
     @PUT("/api/registros/restore/{id}")
     suspend fun restaurarRegistro(@Path("id") id: String): Response<EstadoArchivoRegistroDto>

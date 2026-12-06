@@ -102,7 +102,7 @@ private fun Historial(registro: RegistroGuardado) {
     Seccion("Historial de cambios") {
         Dato(
             "Creado el ${formatearFecha(registro.fechaMillis)}",
-            "por ${registro.tecnicoUsername} (@${registro.tecnicoUsername})",
+            "por ${registro.tecnicoNombre} (@${registro.tecnicoUsername})",
         )
         registro.ediciones.forEach { edicion ->
             Dato(
@@ -206,7 +206,7 @@ fun RegistroDetalleScreen(
 
             Seccion("Datos generales") {
                 Dato("Fecha", formatearFecha(registro.fechaMillis))
-                Dato("Técnico", "${datos.tecnico} (@${registro.tecnicoUsername})")
+                Dato("Técnico", "${registro.tecnicoNombre} (@${registro.tecnicoUsername})")
                 Dato("Cliente", datos.cliente)
                 Dato("Instalación", datos.instalacion)
                 Dato("Tipo de equipo", datos.tipoEquipo)

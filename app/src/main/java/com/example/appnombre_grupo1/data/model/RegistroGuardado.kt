@@ -26,6 +26,7 @@ data class RegistroGuardado(
     val tipo: TipoRegistro = TipoRegistro.MANTENIMIENTO,
     val fechaMillis: Long = 0L,
     val tecnicoUsername: String = "",
+    val tecnicoNombre: String = "",
     val mantenimiento: MantenimientoState? = null,
     val pruebas: PruebasElectricasState? = null,
     // Historial de ediciones, de la más reciente a la más antigua

@@ -157,9 +157,9 @@ data class EstadoArchivoRegistroDto(
     val archivado: Boolean,
     @SerializedName("action")
     val accion: String? = null,
-    @SerializedName("updatedAt")
+    @SerializedName("archivedAt")
     val fechaHora: String? = null,
-    @SerializedName("adminName")
+    @SerializedName("adminUsernameArchived")
     val nombreAdmin: String? = null,
 )
 
@@ -212,6 +212,10 @@ data class RegistroTerrenoResponseDto(
     val codEquipo: String? = null,
     @SerializedName("createdAt")
     val createdAt: String? = null,
+    @SerializedName("adminUsernameArchived")
+    val adminUsernameArchived: String? =null,
+    @SerializedName("archivedAt")
+    val archivedAt: String? = null,
     @SerializedName("photoUrl")
     val photoUrl: String? = null,
     @SerializedName("archived")
