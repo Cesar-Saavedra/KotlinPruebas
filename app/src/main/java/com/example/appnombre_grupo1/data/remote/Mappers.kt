@@ -16,20 +16,24 @@ import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-fun RegistroTerrenoResponseDto.aRegistroGuardado(usuarios: List<Usuario>): RegistroGuardado {
+fun RegistroTerrenoResponseDto.aRegistroGuardado(nombresPorUsername: Map<String, String> = emptyMap()): RegistroGuardado {
+    fun nombreDe(username: String?): String {
+        val limpio = username?.trim().orEmpty()
+        if (limpio.isEmpty()) return ""
+        return nombresPorUsername[limpio.lowercase()]?.takeIf { it.isNotBlank() } ?: limpio
+    }
+
     val fechaMillis = parseFechaToMillis(createdAt)
     val infoArchivo = if (archived) {
         ArchivoRegistro(
             fechaMillis = archivedAt?.let{ parseFechaToMillis(it) } ?: 0L,
             porUsername = adminUsernameArchived.orEmpty(),
-            porNombre = resolverNombreTecnico(
-                username = adminUsernameArchived,
-                usuarios
-                ).orEmpty()
+            porNombre = nombreDe(adminUsernameArchived)
         )
     } else {
         null
     }
+
     val tienePruebaElectrica = electricalTest != null && maintenanceItems.isEmpty()
     val tipoRegistro = if (tienePruebaElectrica) {
         TipoRegistro.PRUEBAS_ELECTRICAS
@@ -41,10 +45,7 @@ fun RegistroTerrenoResponseDto.aRegistroGuardado(usuarios: List<Usuario>): Regis
         ?.takeIf { it.isNotBlank() }
         ?: technicianId.orEmpty()
 
-    val tecnicoNombreResuelto = resolverNombreTecnico(
-        username = technicianUsername,
-        usuarios = usuarios
-    ).orEmpty()
+    val tecnicoNombreResuelto = nombreDe(tecnicoUsernameResuelto)
 
     val datosGenerales = DatosGeneralesForm(
         cliente = clientName?.takeIf { it.isNotBlank() } ?: clientId.orEmpty(),
@@ -137,6 +138,19 @@ fun RegistroTerrenoResponseDto.aRegistroGuardado(usuarios: List<Usuario>): Regis
         null
     }
 
+    val listaEdiciones = edits.orEmpty()
+        .map { dtoEdicion ->
+            val username = dtoEdicion.editorUsername.orEmpty()
+            val nombre = dtoEdicion.editorName?.takeIf { it.isNotBlank() } ?: nombreDe(username)
+            EdicionRegistro(
+                fechaMillis = parseFechaToMillis(dtoEdicion.editedAt),
+                editorUsername = username,
+                editorNombre = nombre,
+                cambios = dtoEdicion.changes.orEmpty().filter { it.isNotBlank()},
+            )
+        }
+        .sortedByDescending { it.fechaMillis }
+
     return RegistroGuardado(
         id = id,
         tipo = tipoRegistro,
@@ -145,6 +159,7 @@ fun RegistroTerrenoResponseDto.aRegistroGuardado(usuarios: List<Usuario>): Regis
         tecnicoNombre = tecnicoNombreResuelto,
         mantenimiento = mantenimientoState,
         pruebas = pruebasState,
+        ediciones = listaEdiciones,
         archivado = infoArchivo,
     )
 }
@@ -200,7 +215,7 @@ private fun parseVeredictoPrueba(raw: String?): VeredictoPrueba {
     }
 }
 
-private fun parseFechaToMillis(raw: String?): Long {
+internal fun parseFechaToMillis(raw: String?): Long {
     if (raw.isNullOrBlank()) return System.currentTimeMillis()
     return try {
         OffsetDateTime.parse(raw).toInstant().toEpochMilli()
@@ -215,17 +230,4 @@ private fun parseFechaToMillis(raw: String?): Long {
             }
         }
     }
-}
-
-private fun resolverNombreTecnico(
-    username: String?,
-    usuarios: List<Usuario> = emptyList(),
-): String? {
-    val cleanUser = username?.trim().orEmpty()
-
-    val encontrado = usuarios.firstOrNull { u ->
-        (cleanUser.isNotEmpty() && u.username.equals(cleanUser, ignoreCase = true))
-    }
-
-    return encontrado?.nombre?.takeIf { it.isNotBlank() }
 }

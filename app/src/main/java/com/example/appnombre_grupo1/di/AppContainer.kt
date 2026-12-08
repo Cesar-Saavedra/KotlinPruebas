@@ -39,7 +39,7 @@ class AppContainer(private val context: Context) {
             .build()
     }
 
-    val usuarioRepository by lazy { UsuarioRepository(context, database.usuarioDao(), apiService) }
+    val usuarioRepository by lazy { UsuarioRepository(context, apiService) }
     val clienteRepository by lazy { ClienteRepository(database.clienteDao(), apiService) }
     val registroRepository by lazy { RegistroRepository(database.registroDao(), apiService) }
     val fotoRepository = FotoRepository(context)

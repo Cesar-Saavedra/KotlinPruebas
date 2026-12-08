@@ -88,6 +88,10 @@ abstract class RegistroDao {
         }
     }
 
+    @Query("DELETE FROM ediciones_registro WHERE registroId = :registroId")
+    abstract suspend fun eliminarEdicionesPorRegistro(registroId: String)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertarEdiciones(ediciones: List<EdicionRegistroEntity>)
 
 }

@@ -4,6 +4,7 @@ import com.example.appnombre_grupo1.data.model.Usuario
 import com.example.appnombre_grupo1.data.remote.dto.ClienteDto
 import com.example.appnombre_grupo1.data.remote.dto.CrearRegistroTerrenoRequestDto
 import com.example.appnombre_grupo1.data.remote.dto.EdicionRegistroDto
+import com.example.appnombre_grupo1.data.remote.dto.EdicionRegistroResponseDto
 import com.example.appnombre_grupo1.data.remote.dto.EstadoArchivoRegistroDto
 import com.example.appnombre_grupo1.data.remote.dto.LoginRequestDto
 import com.example.appnombre_grupo1.data.remote.dto.LoginResponseDto
@@ -28,6 +29,9 @@ interface ApiService {
 
     @GET("/api/usuarios")
     suspend fun getUsuarios(): Response<List<Usuario>>
+
+    @GET("/api/usuarios/{username}")
+    suspend fun getUsuario(@Path("username") username: String): Response<Usuario>
 
     @POST("/api/usuarios")
     suspend fun crearUsuario(@Body usuarioDto: UsuarioDto): Response<Usuario>
@@ -63,6 +67,11 @@ interface ApiService {
         @Query("archived") archived: Boolean = false,
         @Query("equipmentTypeId") equipmentTypeId: String? = null
     ): Response<List<RegistroTerrenoResponseDto>>
+
+    @GET("/api/registros/{id}/historial")
+    suspend fun getHistorial(
+        @Path("id") id: String
+    ): Response<List<EdicionRegistroResponseDto>>
 
     @POST("/api/registros")
     suspend fun guardarRegistro(

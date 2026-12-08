@@ -135,18 +135,33 @@ data class CrearRegistroTerrenoRequestDto(
 
 // Coincide con RegistroTerrenoUpdateDTO (photoUrlOrBase64, maintenanceItems, electricalTest, editorUsername)
 data class EdicionRegistroDto(
-    @SerializedName("editorUsername")
+    @SerializedName("editorUsername", alternate = ["editedByUsername"])
     val editorUsername: String,
+    @SerializedName("editorName",alternate = ["editedByName"])
+    val editorName: String,
+    @SerializedName("codEquipo")
+    val codEquipo: String? = null,
+    @SerializedName("changes")
+    val changes: List<String> = emptyList(),
     @SerializedName("photoUrlOrBase64")
     val fotoUrlOrBase64: String? = null,
     @SerializedName("maintenanceItems")
     val itemsMantenimiento: List<DetalleMantenimientoDto> = emptyList(),
     @SerializedName("electricalTest")
     val pruebaElectrica: PruebaElectricaDto? = null,
-    // Mantén estos si aún los usas internamente antes de convertir a los campos anteriores:
-    val editorNombre: String? = null,
-    val mantenimiento: MantenimientoState? = null,
-    val pruebas: PruebasElectricasState? = null,
+)
+
+data class EdicionRegistroResponseDto(
+    @SerializedName("id")
+    val id: String? = null,
+    @SerializedName("editedAt") // Ajusta al nombre exacto del campo JSON de tu backend (ej. fechaHora, createdAt)
+    val editedAt: String? = null,
+    @SerializedName("editorUsername",alternate = ["editedByUsername"])
+    val editorUsername: String? = null,
+    @SerializedName("editorName", alternate = ["editedByName"]) // Si el backend ya envía el nombre completo
+    val editorName: String? = null,
+    @SerializedName("changes") // Puede venir como List<String> o String separado por saltos de línea
+    val changes: List<String>? = null,
 )
 
 // Coincide con EstadoArchivoRegistroDTO devuelto por /archive/{id} y /restore/{id}
@@ -224,5 +239,7 @@ data class RegistroTerrenoResponseDto(
     val maintenanceItems: List<DetalleMantenimientoResponseDto> = emptyList(),
     @SerializedName("electricalTest")
     val electricalTest: PruebaElectricaResponseDto? = null,
+    @SerializedName("edits")
+    val edits: List<EdicionRegistroResponseDto>? =null,
 )
 

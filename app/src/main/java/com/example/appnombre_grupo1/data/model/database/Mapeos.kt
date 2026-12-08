@@ -45,7 +45,9 @@ fun RegistroCompleto.toModel() = RegistroGuardado(
     tecnicoNombre = registro.tecnicoNombre,
     mantenimiento = mantenimiento?.toModel(registro),
     pruebas = prueba?.toModel(registro),
-    ediciones = ediciones.map { it.toModel() },
+    ediciones = ediciones
+        .sortedByDescending { it.fechaMillis }
+        .map { it.toModel() },
     archivado = if (registro.archivado) {
         ArchivoRegistro(
             fechaMillis = registro.archivadoFechaMillis ?: 0L,

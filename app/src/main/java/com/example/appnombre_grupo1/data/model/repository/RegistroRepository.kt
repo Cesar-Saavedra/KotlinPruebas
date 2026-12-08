@@ -19,6 +19,7 @@ import com.example.appnombre_grupo1.data.remote.dto.EdicionRegistroDto
 import com.example.appnombre_grupo1.data.model.EstadoComponente
 import com.example.appnombre_grupo1.data.remote.dto.DetalleMantenimientoDto
 import com.example.appnombre_grupo1.ui.utils.Ubicacion
+import com.example.appnombre_grupo1.data.remote.parseFechaToMillis
 import com.example.appnombre_grupo1.data.model.DatosGeneralesForm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -41,90 +42,93 @@ class RegistroRepository(
     // Registros archivados: solo los ve el administrador
     val archivados: Flow<List<RegistroGuardado>> = dao.observarArchivados().map { lista -> lista.map { it.toModel() } }
 
+    private val cacheNombresUsuarios = mutableMapOf<String, String>()
+
+    private suspend fun resolverNombreUsuario(username: String?): String {
+        val limpio = username?.trim().orEmpty()
+        if (limpio.isEmpty()) return ""
+
+        cacheNombresUsuarios[limpio.lowercase()]?.let { return it }
+
+        return try {
+            val resp = apiService.getUsuario(limpio)
+            if (resp.isSuccessful) {
+                val dto = resp.body()
+                val nombreResuelto = dto?.nombre?.takeIf { it.isNotBlank() } ?: limpio
+                cacheNombresUsuarios[limpio.lowercase()] = nombreResuelto
+                nombreResuelto
+            } else {
+                limpio
+            }
+        } catch (_: Exception) {
+            limpio
+        }
+    }
+
     suspend fun refrescarRegistros(): Result<Unit> {
         return try {
             val activosResp = apiService.getRegistros(archived = false)
             val archivadosResp = apiService.getRegistros(archived = true)
 
 
-            Log.d(
-                "SYNC_REGISTROS",
-                "activosCode=${activosResp.code()} (${activosResp.body()?.size ?: 0}), archivadosCode=${archivadosResp.code()} (${archivadosResp.body()?.size ?: 0})"
-            )
-
             if (!activosResp.isSuccessful || !archivadosResp.isSuccessful) {
-                val codigo = if (!activosResp.isSuccessful) activosResp.code() else archivadosResp.code()
-                val errorBody = if (!activosResp.isSuccessful) activosResp.errorBody()?.string() else archivadosResp.errorBody()?.string()
-                Log.e("SYNC_REGISTROS", "Error HTTP $codigo: $errorBody")
+                val codigo =
+                    if (!activosResp.isSuccessful) activosResp.code() else archivadosResp.code()
                 return Result.failure(Exception("Error al sincronizar registros (HTTP $codigo)"))
             }
 
-            val activosRemotos = activosResp.body().orEmpty()
-            val archivadosRemotos = archivadosResp.body().orEmpty()
-            val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
-            val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
-                responseUsuario.body() ?: emptyList()
-            } else {
-                emptyList()
+            val todosRemotos = activosResp.body().orEmpty() + archivadosResp.body().orEmpty()
+
+            val usernameUnicos = todosRemotos
+                .flatMap { dto ->
+                    listOfNotNull(dto.technicianUsername, dto.adminUsernameArchived) +
+                            dto.edits.orEmpty().mapNotNull { it.editorUsername }
+                }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinctBy { it.lowercase() }
+
+            val mapaNombres: Map<String, String> = usernameUnicos.associate { user ->
+                user.lowercase() to resolverNombreUsuario(user)
             }
 
-            (activosRemotos + archivadosRemotos).forEach { dto ->
-                val remoto = dto.aRegistroGuardado(usuarios)
+            todosRemotos.forEach { dto ->
+                val remoto = dto.aRegistroGuardado(mapaNombres)
                 val existente = dao.obtenerPorId(remoto.id)?.toModel()
+
+                val historialRemoto = obtenerHistorialRemoto(remoto.id, mapaNombres)
+                val edicionesFinales = historialRemoto.ifEmpty {
+                    remoto.ediciones.ifEmpty { existente?.ediciones.orEmpty() }
+                }
 
                 val obsLocal =
                     existente?.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
                 val obsRemoto =
                     remoto.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
 
-                val tecnicoPrevio = existente?.datosGenerales?.tecnico?.takeIf {
-                    it.isNotBlank() && !it.equals(remoto.tecnicoUsername, ignoreCase = true)
-                }
-
-                val baseConTecnico = if (tecnicoPrevio != null) {
-                    remoto.copy(
-                        mantenimiento = remoto.mantenimiento?.copy(
-                            datosGenerales = remoto.mantenimiento.datosGenerales.copy(tecnico = tecnicoPrevio),
-                        ),
-                        pruebas = remoto.pruebas?.copy(
-                            datosGenerales = remoto.pruebas.datosGenerales.copy(tecnico = tecnicoPrevio),
-                        ),
-                    )
-                } else {
-                    remoto
-                }
-
+                val base = remoto.copy(ediciones = edicionesFinales)
                 val finalRegistro =
-                    if (baseConTecnico.mantenimiento != null && obsRemoto == null && obsLocal != null) {
-                        baseConTecnico.copy(
-                            mantenimiento = baseConTecnico.mantenimiento.copy(observaciones = obsLocal),
-                        )
+                    if (base.mantenimiento != null && obsRemoto == null && obsLocal != null) {
+                        base.copy(mantenimiento = base.mantenimiento.copy(observaciones = obsLocal))
                     } else {
-                        baseConTecnico
+                        base
                     }
-
                 dao.guardar(finalRegistro.toEntity())
+
+                dao.eliminarEdicionesPorRegistro(finalRegistro.id)
+                val entidadesEdicion = finalRegistro.ediciones.map { it.toEntity(finalRegistro.id) }
+                if (entidadesEdicion.isNotEmpty()) {
+                    dao.insertarEdiciones(entidadesEdicion)
+                }
             }
-
-            val listaRegistro: List<RegistroGuardado> = registros.first()
-            val listaArchivado: List<RegistroGuardado> = archivados.first()
-
-            for ( registro in listaRegistro ) {
-                apiService.guardarRegistro(registro.aCrearRegistroRequestDto(encontrarUsuarioConUsername(registro.tecnicoUsername),encontrarUbicacionConNombreInstalacionYCliente(registro.datosGenerales.cliente,registro.datosGenerales.instalacion)))
-            }
-
-            for ( archivado in listaArchivado ) {
-                apiService.guardarRegistro(archivado.aCrearRegistroRequestDto(encontrarUsuarioConUsername(archivado.tecnicoUsername),encontrarUbicacionConNombreInstalacionYCliente(archivado.datosGenerales.cliente,archivado.datosGenerales.instalacion)))
-            }
-
-
 
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e("SYNC_REGISTROS", "Excepción en refrescarRegistros()", e)
+        Log.e("SYNC_REGISTROS", "Excepción en refrescarRegistros()", e)
             Result.failure(e)
         }
     }
+
 
 
     suspend fun guardarMantenimiento(registro: MantenimientoState, tecnico: Usuario, ubicacion: Ubicacion? = null) {
@@ -274,14 +278,9 @@ class RegistroRepository(
                 "Payload ubicacion -> facilityId=${requestDto.facilityId}, lat=${requestDto.latitudUsuario}, lon=${requestDto.longitudUsuario}"
             )
             val response = apiService.guardarRegistro(requestDto)
-            val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
-            val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
-                responseUsuario.body() ?: emptyList()
-            } else {
-                emptyList()
-            }
             if (response.isSuccessful) {
-                val registroServidor = response.body()?.aRegistroGuardado(usuarios)
+                val mapa = mapOf(tecnico.username.lowercase() to tecnico.nombre.ifBlank { tecnico.username })
+                val registroServidor = response.body()?.aRegistroGuardado(mapa)
                 if (registroServidor != null) {
                     dao.guardar(registroServidor.toEntity())
                 }
@@ -324,6 +323,9 @@ class RegistroRepository(
 
         val dtoEdicion = EdicionRegistroDto(
             editorUsername = editor.username,
+            editorName = editor.nombre.ifBlank { editor.username },
+            codEquipo = actualizado.datosGenerales.codigoEquipo.trim(),
+            changes = cambios,
             fotoUrlOrBase64 = actualizado.mantenimiento?.fotoPath,
             itemsMantenimiento = itemsDto,
             pruebaElectrica = pruebaDto,
@@ -335,14 +337,11 @@ class RegistroRepository(
             val response = apiService.actualizarRegistro(original.id, dtoEdicion)
             if (response.isSuccessful) {
 
-                val responseUsuario: Response<List<Usuario>> = apiService.getUsuarios()
-                val usuarios: List<Usuario> = if (responseUsuario.isSuccessful) {
-                    responseUsuario.body() ?: emptyList()
-                } else {
-                    emptyList()
-                }
-
-                val remoto = response.body()?.aRegistroGuardado(usuarios)
+                val mapa = mapOf(
+                    original.tecnicoUsername.lowercase() to original.tecnicoNombre.ifBlank { original.tecnicoUsername },
+                    editor.username.lowercase() to editor.nombre.ifBlank { editor.username },
+                )
+                val remoto = response.body()?.aRegistroGuardado(mapa)
                 if (remoto != null) {
                     val obsLocal = actualizado.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
                     val obsRemoto = remoto.mantenimiento?.observaciones?.trim()?.takeIf { it.isNotBlank() }
@@ -501,6 +500,39 @@ private fun MantenimientoState.aItemsMantenimientoDto(): List<DetalleMantenimien
         item("Canaletas", estadoCanaletas, descripcionCanaletas),
     )
 }
+
+    private suspend fun obtenerHistorialRemoto(
+        registroId: String,
+        nombresPorUsername: Map<String, String> = emptyMap(),
+    ): List<EdicionRegistro> {
+        return try {
+            val resp = apiService.getHistorial(id = registroId)
+            if(!resp.isSuccessful) {
+                Log.e("SYNC_HISTORIAL", "HTTP ${resp.code()} al obtener historial de $registroId")
+                return emptyList()
+            }
+
+            resp.body().orEmpty()
+                .map { dto ->
+                    val username = dto.editorUsername.orEmpty()
+                    val nombre = dto.editorName?.takeIf { it.isNotBlank() }
+                        ?: nombresPorUsername[username.trim().lowercase()]?.takeIf { it.isNotBlank() }
+                        ?: username
+
+                    EdicionRegistro(
+                        fechaMillis = parseFechaToMillis(dto.editedAt),
+                        editorUsername = username,
+                        editorNombre = nombre,
+                        cambios = dto.changes.orEmpty().filter { it.isNotBlank() },
+                    )
+                }
+                .sortedByDescending { it.fechaMillis }
+        } catch (e: Exception) {
+            Log.e("SYNC_HISTORIAL", "Error de red obteniendo historial de $registroId", e)
+            emptyList()
+        }
+    }
+
 }
 
 
