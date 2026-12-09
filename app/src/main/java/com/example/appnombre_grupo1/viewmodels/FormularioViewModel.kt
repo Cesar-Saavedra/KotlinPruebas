@@ -381,16 +381,29 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun registroAnterior(tipo: TipoRegistro): StateFlow<RegistroGuardado?> =
-        combine(registroRepository.registros, _datosGenerales) { registros, datos ->
+        combine(registroRepository.registros, _datosGenerales, clientes) { registros, datos, listaClientes ->
             // Los registros vienen del más reciente al más antiguo
-            registros.firstOrNull { it.tipo == tipo && esMismoEquipo(it.datosGenerales, datos) }
+            registros.firstOrNull { it.tipo == tipo && esMismoEquipo(it.datosGenerales, datos, listaClientes) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private fun esMismoEquipo(a: DatosGeneralesForm, b: DatosGeneralesForm): Boolean =
-        b.codigoEquipo.isNotBlank() &&
-            a.cliente == b.cliente &&
-            a.instalacion == b.instalacion &&
-            a.codigoEquipo.trim().equals(b.codigoEquipo.trim(), ignoreCase = true)
+    // "a" es el registro guardado (puede traer ID o nombre); "b" es el formulario (siempre trae ID)
+    private fun esMismoEquipo(a: DatosGeneralesForm, b: DatosGeneralesForm, listaClientes: List<Cliente>): Boolean {
+        if (b.codigoEquipo.isBlank()) return false
+
+        // Con los IDs del formulario se buscan los nombres reales
+        val clienteForm = listaClientes.firstOrNull { it.id == b.cliente }
+        val instalacionForm = clienteForm?.instalaciones?.firstOrNull { it.id == b.instalacion }
+
+        val mismoCliente = igual(a.cliente, b.cliente) || igual(a.cliente, clienteForm?.nombre)
+        val mismaInstalacion = igual(a.instalacion, b.instalacion) || igual(a.instalacion, instalacionForm?.nombre)
+        val mismoCodigo = igual(a.codigoEquipo, b.codigoEquipo)
+
+        return mismoCliente && mismaInstalacion && mismoCodigo
+    }
+
+    // Compara sin importar mayúsculas ni espacios al inicio o al final
+    private fun igual(a: String?, b: String?): Boolean =
+        !a.isNullOrBlank() && !b.isNullOrBlank() && a.trim().equals(b.trim(), ignoreCase = true)
 
     // Comienza un registro nuevo con el técnico que tiene la sesión iniciada
     fun reiniciarRegistro(usuario: Usuario) {
