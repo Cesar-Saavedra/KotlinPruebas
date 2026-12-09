@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -22,6 +23,7 @@ import com.example.appnombre_grupo1.data.model.ClienteForm
 import com.example.appnombre_grupo1.data.model.Instalacion
 import com.example.appnombre_grupo1.ui.components.CargandoOverlay
 import com.example.appnombre_grupo1.ui.components.rememberAccionConPermisoUbicacion
+import com.example.appnombre_grupo1.ui.utils.AnimacionEntradaFormulario
 
 // Campo de texto con un botón para agregar lo escrito
 @Composable
@@ -230,6 +232,12 @@ fun ClienteFormScreen(
     val esNuevo = state.id == null
     val ejecutarConPermisoGps = rememberAccionConPermisoUbicacion()
 
+    var visible by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -249,95 +257,108 @@ fun ClienteFormScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            OutlinedTextField(
-                value = state.nombre,
-                onValueChange = onNombreChange,
-                label = { Text("Nombre del cliente *") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
 
-            Text("Instalaciones y sus equipos", style = MaterialTheme.typography.titleMedium)
-
-            if (state.instalaciones.isEmpty()) {
-                Text(
-                    "Sin instalaciones",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+        AnimacionEntradaFormulario(visible = visible) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.nombre,
+                    onValueChange = onNombreChange,
+                    label = { Text("Nombre del cliente *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
 
-            state.instalaciones.forEach { instalacion ->
-                // key: cada tarjeta conserva su propio estado aunque se quite otra instalación
-                key(instalacion.nombre) {
-                    TarjetaInstalacion(
-                        instalacion = instalacion,
-                        nuevoTipoEquipo = state.nuevoTipoEquipo[instalacion.nombre].orEmpty(),
-                        buscandoUbicacion = buscandoUbicacion,
-                        onNuevoTipoEquipoChange = { onNuevoTipoEquipoChange(instalacion.nombre, it) },
-                        onAgregarTipoEquipo = { onAgregarTipoEquipo(instalacion.nombre) },
-                        onQuitarTipoEquipo = { onQuitarTipoEquipo(instalacion.nombre, it) },
-                        onQuitarInstalacion = { onQuitarInstalacion(instalacion.nombre) },
-                        onCoordenadasChange = { lat, lon -> onCoordenadasChange(instalacion.nombre, lat, lon) },
-                        onCapturarGps = { ejecutarConPermisoGps { onCapturarGps(instalacion.nombre) } },
+                Text("Instalaciones y sus equipos", style = MaterialTheme.typography.titleMedium)
+
+                if (state.instalaciones.isEmpty()) {
+                    Text(
+                        "Sin instalaciones",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline,
                     )
                 }
-            }
 
-            CampoAgregar(
-                texto = state.nuevaInstalacion,
-                etiqueta = "Nueva instalación",
-                onTextoChange = onNuevaInstalacionChange,
-                onAgregar = onAgregarInstalacion,
-            )
+                state.instalaciones.forEach { instalacion ->
+                    // key: cada tarjeta conserva su propio estado aunque se quite otra instalación
+                    key(instalacion.nombre) {
+                        TarjetaInstalacion(
+                            instalacion = instalacion,
+                            nuevoTipoEquipo = state.nuevoTipoEquipo[instalacion.nombre].orEmpty(),
+                            buscandoUbicacion = buscandoUbicacion,
+                            onNuevoTipoEquipoChange = {
+                                onNuevoTipoEquipoChange(
+                                    instalacion.nombre,
+                                    it
+                                )
+                            },
+                            onAgregarTipoEquipo = { onAgregarTipoEquipo(instalacion.nombre) },
+                            onQuitarTipoEquipo = { onQuitarTipoEquipo(instalacion.nombre, it) },
+                            onQuitarInstalacion = { onQuitarInstalacion(instalacion.nombre) },
+                            onCoordenadasChange = { lat, lon ->
+                                onCoordenadasChange(
+                                    instalacion.nombre,
+                                    lat,
+                                    lon
+                                )
+                            },
+                            onCapturarGps = { ejecutarConPermisoGps { onCapturarGps(instalacion.nombre) } },
+                        )
+                    }
+                }
 
-            state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-            }
+                CampoAgregar(
+                    texto = state.nuevaInstalacion,
+                    etiqueta = "Nueva instalación",
+                    onTextoChange = onNuevaInstalacionChange,
+                    onAgregar = onAgregarInstalacion,
+                )
 
-            Button(
-                onClick = onGuardarClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-            ) {
-                Text("Guardar Cliente")
+                state.error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
+
+                Button(
+                    onClick = onGuardarClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                ) {
+                    Text("Guardar Cliente")
+                }
             }
         }
-    }
 
-    if (confirmarEliminar) {
-        AlertDialog(
-            onDismissRequest = { confirmarEliminar = false },
-            title = { Text("Eliminar cliente") },
-            text = { Text("¿Seguro que desea eliminar a ${state.nombre}? Los registros anteriores no se borran.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmarEliminar = false
-                        onEliminarClick()
-                    },
-                ) { Text("Eliminar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmarEliminar = false }) { Text("Cancelar") }
-            },
-        )
-    }
-    if (guardando) {
-        CargandoOverlay(mensaje = "Guardando cliente...")
-    }
+        if (confirmarEliminar) {
+            AlertDialog(
+                onDismissRequest = { confirmarEliminar = false },
+                title = { Text("Eliminar cliente") },
+                text = { Text("¿Seguro que desea eliminar a ${state.nombre}? Los registros anteriores no se borran.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarEliminar = false
+                            onEliminarClick()
+                        },
+                    ) { Text("Eliminar") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmarEliminar = false }) { Text("Cancelar") }
+                },
+            )
+        }
+        if (guardando) {
+            CargandoOverlay(mensaje = "Guardando cliente...")
+        }
 
-    if (eliminando) {
-        CargandoOverlay(mensaje = "Eliminando cliente...")
+        if (eliminando) {
+            CargandoOverlay(mensaje = "Eliminando cliente...")
+        }
     }
-
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.appnombre_grupo1.R
 import com.example.appnombre_grupo1.data.model.LoginForm
+import com.example.appnombre_grupo1.ui.utils.pulsoYRotacion
 
 @Composable
 fun LoginScreen(
@@ -51,7 +52,8 @@ fun LoginScreen(
                     id = if (isDark) R.drawable.logo_induztec_modo_oscuro else R.drawable.logo_induztec
                 ),
                 contentDescription = "Logo Induztek",
-                modifier = Modifier.height(100.dp),
+                modifier = Modifier.height(100.dp)
+                    .pulsoYRotacion(),
                 contentScale = ContentScale.Fit
             )
             Text(

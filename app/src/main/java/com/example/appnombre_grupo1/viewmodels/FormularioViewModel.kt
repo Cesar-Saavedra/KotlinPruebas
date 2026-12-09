@@ -381,16 +381,41 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun registroAnterior(tipo: TipoRegistro): StateFlow<RegistroGuardado?> =
-        combine(registroRepository.registros, _datosGenerales) { registros, datos ->
-            // Los registros vienen del más reciente al más antiguo
+        combine(registroRepository.registros, _datosGenerales, clientes) { registros, datos, _ ->
             registros.firstOrNull { it.tipo == tipo && esMismoEquipo(it.datosGenerales, datos) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private fun esMismoEquipo(a: DatosGeneralesForm, b: DatosGeneralesForm): Boolean =
-        b.codigoEquipo.isNotBlank() &&
-            a.cliente == b.cliente &&
-            a.instalacion == b.instalacion &&
-            a.codigoEquipo.trim().equals(b.codigoEquipo.trim(), ignoreCase = true)
+
+    private fun esMismoEquipo(a: DatosGeneralesForm, b: DatosGeneralesForm): Boolean {
+        if (b.codigoEquipo.isBlank()) return false
+
+        val mismoCodigo = a.codigoEquipo.trim().equals(b.codigoEquipo.trim(), ignoreCase = true)
+        if (!mismoCodigo) return false
+
+        val clienteA = resolverNombreCliente(a.cliente)
+        val clienteB = resolverNombreCliente(b.cliente)
+
+        val instA = resolverNombreInstalacion(a.instalacion)
+        val instB = resolverNombreInstalacion(b.instalacion)
+
+        return clienteA.equals(clienteB, ignoreCase = true) &&
+                instA.equals(instB, ignoreCase = true)
+    }
+
+    private fun resolverNombreCliente(valor: String): String {
+        val limpio = valor.trim()
+        return clientes.value.firstOrNull { it.id.equals(limpio, ignoreCase = true) }?.nombre?.trim()
+            ?: limpio
+    }
+
+    private fun resolverNombreInstalacion(valor: String): String {
+        val limpio = valor.trim()
+        return clientes.value
+            .flatMap { it.instalaciones }
+            .firstOrNull { it.id.equals(limpio, ignoreCase = true) }
+            ?.nombre?.trim()
+            ?: limpio
+    }
 
     // Comienza un registro nuevo con el técnico que tiene la sesión iniciada
     fun reiniciarRegistro(usuario: Usuario) {
@@ -408,6 +433,9 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
         _mostrarErrores.value = false
         _mantenimientoState.value = MantenimientoState(datosGenerales = _datosGenerales.value)
         _pruebasElectricasState.value = PruebasElectricasState(datosGenerales = _datosGenerales.value)
+        viewModelScope.launch {
+            registroRepository.refrescarRegistros()
+        }
     }
 
     private companion object {

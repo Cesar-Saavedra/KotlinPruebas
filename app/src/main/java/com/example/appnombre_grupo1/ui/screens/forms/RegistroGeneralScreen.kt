@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -24,6 +25,7 @@ import com.example.appnombre_grupo1.data.model.DatosGeneralesForm
 import com.example.appnombre_grupo1.data.model.TipoRegistro
 import com.example.appnombre_grupo1.ui.components.SelectorDesplegable
 import com.example.appnombre_grupo1.ui.components.rememberAccionConPermisoUbicacion
+import com.example.appnombre_grupo1.ui.utils.AnimacionEntradaFormulario
 import com.example.appnombre_grupo1.ui.utils.UbicacionUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +69,12 @@ fun RegistroGeneralScreen(
     val tipoEquipoError = state.errores.tipoEquipo.takeIf { mostrarErrores }
     val codigoEquipoError = state.errores.codigoEquipo.takeIf { mostrarErrores }
 
+    var visible by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -79,229 +87,231 @@ fun RegistroGeneralScreen(
             )
         },
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Datos del Cliente y Equipo", style = MaterialTheme.typography.titleMedium)
+        AnimacionEntradaFormulario(visible = visible) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text("Datos del Cliente y Equipo", style = MaterialTheme.typography.titleMedium)
 
-            // --- Verificación y auto-detección GPS (solo al crear: al editar se corrige desde cualquier lugar) ---
-            if (!editando) {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                // --- Verificación y auto-detección GPS (solo al crear: al editar se corrige desde cualquier lugar) ---
+                if (!editando) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        )
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                "📍 Verificación GPS (Máx. 100m)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (buscandoUbicacion) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { ejecutarConPermisoGps(onDetectarInstalacionGps) },
-                                modifier = Modifier.weight(1f),
-                                enabled = !buscandoUbicacion
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Auto-detectar", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "📍 Verificación GPS (Máx. 100m)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (buscandoUbicacion) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                }
                             }
 
-                            OutlinedButton(
-                                onClick = { ejecutarConPermisoGps(onActualizarUbicacionGps) },
-                                enabled = !buscandoUbicacion
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        }
+                                OutlinedButton(
+                                    onClick = { ejecutarConPermisoGps(onDetectarInstalacionGps) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !buscandoUbicacion
+                                ) {
+                                    Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Auto-detectar", style = MaterialTheme.typography.labelMedium)
+                                }
 
-                        if (instalacionSeleccionada != null) {
-                            if (instalacionSeleccionada.latitud != null && instalacionSeleccionada.longitud != null) {
-                                if (distanciaMetros != null) {
-                                    val enRango = distanciaMetros <= UbicacionUtils.RANGO_MAXIMO_METROS
-                                    Surface(
-                                        color = if (enRango) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-                                        shape = MaterialTheme.shapes.small,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                OutlinedButton(
+                                    onClick = { ejecutarConPermisoGps(onActualizarUbicacionGps) },
+                                    enabled = !buscandoUbicacion
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+
+                            if (instalacionSeleccionada != null) {
+                                if (instalacionSeleccionada.latitud != null && instalacionSeleccionada.longitud != null) {
+                                    if (distanciaMetros != null) {
+                                        val enRango = distanciaMetros <= UbicacionUtils.RANGO_MAXIMO_METROS
+                                        Surface(
+                                            color = if (enRango) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                            shape = MaterialTheme.shapes.small,
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Icon(
-                                                Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = if (enRango) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = if (enRango) {
-                                                    "✅ En rango permitido (%.0f m de la instalación)".format(distanciaMetros)
-                                                } else {
-                                                    "⚠️ Fuera de rango (%.0f m de la instalación, máx 100m)".format(distanciaMetros)
-                                                },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (enRango) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
-                                            )
+                                            Row(
+                                                modifier = Modifier.padding(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = if (enRango) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = if (enRango) {
+                                                        "✅ En rango permitido (%.0f m de la instalación)".format(distanciaMetros)
+                                                    } else {
+                                                        "⚠️ Fuera de rango (%.0f m de la instalación, máx 100m)".format(distanciaMetros)
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (enRango) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                                                )
+                                            }
                                         }
+                                    } else {
+                                        Text(
+                                            "Presione 'Auto-detectar' o 'Actualizar GPS' para verificar distancia.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
                                     }
                                 } else {
                                     Text(
-                                        "Presione 'Auto-detectar' o 'Actualizar GPS' para verificar distancia.",
+                                        "ℹ️ Esta instalación no tiene coordenadas GPS asignadas por el administrador.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
                                 }
-                            } else {
+                            }
+
+                            errorGps?.let { error ->
                                 Text(
-                                    "ℹ️ Esta instalación no tiene coordenadas GPS asignadas por el administrador.",
+                                    text = error,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = MaterialTheme.colorScheme.error
                                 )
                             }
                         }
-
-                        errorGps?.let { error ->
-                            Text(
-                                text = error,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
                     }
                 }
-            }
 
-            SelectorDesplegable(
-                etiqueta = "Cliente *",
-                seleccion = clienteSeleccionado?.nombre.orEmpty(),
-                opciones = opcionesClientes,
-                onSeleccionar = { nombreElegido ->
-                    val idElegido = clientes.firstOrNull { it.nombre == nombreElegido }?.id.orEmpty()
-                    onClienteChange(idElegido)
-                },
-                error = clienteError,
-                textoDeshabilitado = "No hay clientes registrados. Contacte al administrador",
-                modifier = Modifier.fillMaxWidth(),
-            )
+                SelectorDesplegable(
+                    etiqueta = "Cliente *",
+                    seleccion = clienteSeleccionado?.nombre.orEmpty(),
+                    opciones = opcionesClientes,
+                    onSeleccionar = { nombreElegido ->
+                        val idElegido = clientes.firstOrNull { it.nombre == nombreElegido }?.id.orEmpty()
+                        onClienteChange(idElegido)
+                    },
+                    error = clienteError,
+                    textoDeshabilitado = "No hay clientes registrados. Contacte al administrador",
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            SelectorDesplegable(
-                etiqueta = "Instalación / Subestación *",
-                seleccion = instalacionSeleccionada?.nombre.orEmpty(),
-                opciones = opcionesInstalaciones,
-                onSeleccionar = { nombreElegido ->
-                    val idElegido = clienteSeleccionado?.instalaciones
-                        ?.firstOrNull { it.nombre == nombreElegido }
-                        ?.id
-                        .orEmpty()
-                    onInstalacionChange(idElegido)
-                },
-                error = instalacionError,
-                textoDeshabilitado = "Seleccione primero un cliente",
-                modifier = Modifier.fillMaxWidth(),
-            )
+                SelectorDesplegable(
+                    etiqueta = "Instalación / Subestación *",
+                    seleccion = instalacionSeleccionada?.nombre.orEmpty(),
+                    opciones = opcionesInstalaciones,
+                    onSeleccionar = { nombreElegido ->
+                        val idElegido = clienteSeleccionado?.instalaciones
+                            ?.firstOrNull { it.nombre == nombreElegido }
+                            ?.id
+                            .orEmpty()
+                        onInstalacionChange(idElegido)
+                    },
+                    error = instalacionError,
+                    textoDeshabilitado = "Seleccione primero un cliente",
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            OutlinedTextField(
-                value = state.tecnico,
-                onValueChange = {},
-                readOnly = true,
-                enabled = !editando,
-                label = { Text("Técnico / Ingeniero a cargo") },
-                isError = tecnicoError != null,
-                supportingText = {
-                    Text(
-                        tecnicoError ?: if (editando) {
-                            "Usuario creador del registro (no editable)"
-                        } else {
-                            "Usuario con sesión iniciada"
-                        }
-                    )
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                OutlinedTextField(
+                    value = state.tecnico,
+                    onValueChange = {},
+                    readOnly = true,
+                    enabled = !editando,
+                    label = { Text("Técnico / Ingeniero a cargo") },
+                    isError = tecnicoError != null,
+                    supportingText = {
+                        Text(
+                            tecnicoError ?: if (editando) {
+                                "Usuario creador del registro (no editable)"
+                            } else {
+                                "Usuario con sesión iniciada"
+                            }
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            SelectorDesplegable(
-                etiqueta = "Tipo de Equipo *",
-                seleccion = tiposEquipoSeleccionado?.nombre.orEmpty(),
-                opciones = opcionesTiposEquipo,
-                onSeleccionar = { nombreElegido ->
-                    val idElegido = instalacionSeleccionada?.tiposEquipo
-                        ?.firstOrNull() { it.nombre == nombreElegido }
-                        ?.id
-                        .orEmpty()
-                    onStateChange(state.copy(tipoEquipo = idElegido))
-                },
-                error = tipoEquipoError,
-                textoDeshabilitado = "Seleccione primero una instalación",
-                modifier = Modifier.fillMaxWidth(),
-            )
+                SelectorDesplegable(
+                    etiqueta = "Tipo de Equipo *",
+                    seleccion = tiposEquipoSeleccionado?.nombre.orEmpty(),
+                    opciones = opcionesTiposEquipo,
+                    onSeleccionar = { nombreElegido ->
+                        val idElegido = instalacionSeleccionada?.tiposEquipo
+                            ?.firstOrNull() { it.nombre == nombreElegido }
+                            ?.id
+                            .orEmpty()
+                        onStateChange(state.copy(tipoEquipo = idElegido))
+                    },
+                    error = tipoEquipoError,
+                    textoDeshabilitado = "Seleccione primero una instalación",
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            OutlinedTextField(
-                value = state.codigoEquipo,
-                onValueChange = { onStateChange(state.copy(codigoEquipo = it)) },
-                label = { Text("Código / ID / Tag del Equipo *") },
-                isError = codigoEquipoError != null,
-                supportingText = {
-                    codigoEquipoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
+                OutlinedTextField(
+                    value = state.codigoEquipo,
+                    onValueChange = { onStateChange(state.copy(codigoEquipo = it)) },
+                    label = { Text("Código / ID / Tag del Equipo *") },
+                    isError = codigoEquipoError != null,
+                    supportingText = {
+                        codigoEquipoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            if (!editando) {
-                Text("Seleccione el Protocolo a Realizar:", style = MaterialTheme.typography.titleSmall)
-            }
-
-            if (protocoloEnEdicion == null || protocoloEnEdicion == TipoRegistro.MANTENIMIENTO) {
-                Button(
-                    onClick = onContinuarMantenimiento,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                ) {
-                    Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text(if (editando) "Continuar al Mantenimiento" else "Ir a Protocolo de Mantenimiento")
+                if (!editando) {
+                    Text("Seleccione el Protocolo a Realizar:", style = MaterialTheme.typography.titleSmall)
                 }
-            }
 
-            if (protocoloEnEdicion == null || protocoloEnEdicion == TipoRegistro.PRUEBAS_ELECTRICAS) {
-                Button(
-                    onClick = onContinuarPruebas,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                ) {
-                    Icon(Icons.Default.ElectricBolt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text(if (editando) "Continuar a las Pruebas Eléctricas" else "Ir a Protocolo de Pruebas Eléctricas")
+                if (protocoloEnEdicion == null || protocoloEnEdicion == TipoRegistro.MANTENIMIENTO) {
+                    Button(
+                        onClick = onContinuarMantenimiento,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                    ) {
+                        Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text(if (editando) "Continuar al Mantenimiento" else "Ir a Protocolo de Mantenimiento")
+                    }
+                }
+
+                if (protocoloEnEdicion == null || protocoloEnEdicion == TipoRegistro.PRUEBAS_ELECTRICAS) {
+                    Button(
+                        onClick = onContinuarPruebas,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    ) {
+                        Icon(Icons.Default.ElectricBolt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text(if (editando) "Continuar a las Pruebas Eléctricas" else "Ir a Protocolo de Pruebas Eléctricas")
+                    }
                 }
             }
         }

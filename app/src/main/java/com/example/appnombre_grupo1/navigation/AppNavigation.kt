@@ -44,6 +44,14 @@ import com.example.appnombre_grupo1.viewmodels.UsuariosViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import android.util.Log
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.appnombre_grupo1.ui.utils.navEnterTransition
+import com.example.appnombre_grupo1.ui.utils.navExitTransition
+import com.example.appnombre_grupo1.ui.utils.navPopEnterTransition
+import com.example.appnombre_grupo1.ui.utils.navPopExitTransition
 
 // Pantalla de inicio que corresponde a cada rol
 private fun inicioSegunRol(usuario: Usuario): Screen =
@@ -97,7 +105,6 @@ fun AppNavigation(
     val refrescandoCliente by clientesViewModel.sincronizando.collectAsState()
     val refrescandoUsuario by usuariosViewModel.sincronizando.collectAsState()
     val refrescandoRegistros by registrosViewModel.sincronizando.collectAsState()
-
     // Observa los eventos de navegación emitidos por el MainViewModel
     LaunchedEffect(navController) {
         mainViewModel.navigationEvents.collectLatest { event ->
@@ -167,6 +174,10 @@ fun AppNavigation(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
+        enterTransition = navEnterTransition,
+        exitTransition = navExitTransition,
+        popEnterTransition = navPopEnterTransition,
+        popExitTransition = navPopExitTransition,
     ) {
         composable(Screen.Login.route) {
             val loginForm by authViewModel.loginForm.collectAsState()
