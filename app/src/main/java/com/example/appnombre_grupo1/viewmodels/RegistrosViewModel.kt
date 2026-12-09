@@ -9,6 +9,7 @@ import com.example.appnombre_grupo1.di.container
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -32,6 +33,7 @@ class RegistrosViewModel(application: Application) : AndroidViewModel(applicatio
     private val _errorSincronizacion = MutableStateFlow<String?>(null)
     val errorSincronizacion: StateFlow<String?> = _errorSincronizacion.asStateFlow()
 
+    private val _equipoConsultado = MutableStateFlow("")
 
     // Se guarda solo el id del registro abierto; el detalle se busca en las listas, así
     // se actualiza solo cuando el registro se edita, se archiva o se restaura
@@ -73,4 +75,31 @@ class RegistrosViewModel(application: Application) : AndroidViewModel(applicatio
         val id = idSeleccionado.value ?: return
         viewModelScope.launch { repository.restaurar(id) }
     }
+
+    fun buscarRegistroAnteriorPorEquipo(codigoEquipo: String) {
+        _equipoConsultado.value = codigoEquipo.trim()
+    }
+
+    val registroAnteriorPorEquipo: StateFlow<RegistroGuardado?> =
+        combine(registros, _equipoConsultado) { activos, codigo ->
+            if (codigo.isBlank()) return@combine null
+
+            activos
+                .filter { registro ->
+                    registro.datosGenerales.codigoEquipo.equals(codigo, ignoreCase = true)
+                }
+                .maxByOrNull { it.fechaMillis }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val registroAnteriorAlSeleccionado: StateFlow<RegistroGuardado?> =
+        combine(registros, registroSeleccionado) { activos, actual ->
+            if (actual == null) return@combine null
+            activos
+                .filter { candidato ->
+                    candidato.id != actual.id &&
+                            candidato.datosGenerales.codigoEquipo.equals(actual.datosGenerales.codigoEquipo, ignoreCase = true) &&
+                            candidato.fechaMillis < actual.fechaMillis
+                }
+                .maxByOrNull { it.fechaMillis }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
