@@ -43,7 +43,11 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
 
     // Opciones definidas por el administrador
     val clientes: StateFlow<List<Cliente>> =
-        container.clienteRepository.clientes.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        container.clienteRepository.clientes.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            emptyList()
+        )
 
     // Técnico que está llenando el registro actual
     private var tecnico: Usuario? = null
@@ -65,7 +69,8 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
     val mantenimientoState: StateFlow<MantenimientoState> = _mantenimientoState.asStateFlow()
 
     private val _pruebasElectricasState = MutableStateFlow(PruebasElectricasState())
-    val pruebasElectricasState: StateFlow<PruebasElectricasState> = _pruebasElectricasState.asStateFlow()
+    val pruebasElectricasState: StateFlow<PruebasElectricasState> =
+        _pruebasElectricasState.asStateFlow()
 
     // true mientras se está guardando un registro (muestra el círculo de carga)
     private val _guardando = MutableStateFlow(false)
@@ -76,8 +81,10 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
     val registroGuardado: SharedFlow<ResultadoGuardado> = _registroGuardado.asSharedFlow()
 
     // Último registro de cada protocolo hecho al mismo equipo, para compararlo con el actual
-    val mantenimientoAnterior: StateFlow<RegistroGuardado?> = registroAnterior(TipoRegistro.MANTENIMIENTO)
-    val pruebaAnterior: StateFlow<RegistroGuardado?> = registroAnterior(TipoRegistro.PRUEBAS_ELECTRICAS)
+    val mantenimientoAnterior: StateFlow<RegistroGuardado?> =
+        registroAnterior(TipoRegistro.MANTENIMIENTO)
+    val pruebaAnterior: StateFlow<RegistroGuardado?> =
+        registroAnterior(TipoRegistro.PRUEBAS_ELECTRICAS)
 
     // true mientras se copia una foto elegida de la galería
     private val _procesandoFoto = MutableStateFlow(false)
@@ -97,7 +104,13 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
     fun seleccionarCliente(idCliente: String) {
         val actual = _datosGenerales.value
         if (actual.cliente == idCliente) return
-        actualizarDatosGenerales(actual.copy(cliente = idCliente, instalacion = "", tipoEquipo = ""))
+        actualizarDatosGenerales(
+            actual.copy(
+                cliente = idCliente,
+                instalacion = "",
+                tipoEquipo = ""
+            )
+        )
         calcularDistanciaAInstalacion()
     }
 
@@ -175,7 +188,10 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
                     )
                     _distanciaMetros.value = menorDistancia
                 } else if (clienteElegido != null) {
-                    _errorGps.value = "La instalación más cercana es '$instalacionElegida' a %.0f metros (máx 100m).".format(menorDistancia)
+                    _errorGps.value =
+                        "La instalación más cercana es '$instalacionElegida' a %.0f metros (máx 100m).".format(
+                            menorDistancia
+                        )
                 } else {
                     _errorGps.value = "No hay instalaciones georreferenciadas registradas."
                 }
@@ -214,7 +230,9 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
             val dist = _distanciaMetros.value
             if (dist == null || dist > UbicacionUtils.RANGO_MAXIMO_METROS) {
                 _errorGps.value = if (dist != null) {
-                    "Está a %.0f metros de la instalación. Debe estar a menos de 100m para realizar pruebas.".format(dist)
+                    "Está a %.0f metros de la instalación. Debe estar a menos de 100m para realizar pruebas.".format(
+                        dist
+                    )
                 } else {
                     "Obtenga su ubicación GPS para verificar la cercanía a la instalación."
                 }
@@ -256,7 +274,8 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
             val editorActual = editor ?: return
             guardar {
                 val nuevo = _mantenimientoState.value
-                val huboCambios = registroRepository.actualizarMantenimiento(original, nuevo, editorActual)
+                val huboCambios =
+                    registroRepository.actualizarMantenimiento(original, nuevo, editorActual)
                 // Si se reemplazó la foto, la anterior ya no la usa ningún registro
                 original.mantenimiento?.fotoPath
                     ?.takeIf { huboCambios && it != nuevo.fotoPath }
@@ -281,11 +300,14 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
             }
 
 
-
         } else {
             val editorActual = editor ?: return
             guardar {
-                val huboCambios = registroRepository.actualizarPruebas(original, _pruebasElectricasState.value, editorActual)
+                val huboCambios = registroRepository.actualizarPruebas(
+                    original,
+                    _pruebasElectricasState.value,
+                    editorActual
+                )
                 terminarEdicion(huboCambios)
             }
         }
@@ -404,7 +426,12 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun resolverNombreCliente(valor: String): String {
         val limpio = valor.trim()
-        return clientes.value.firstOrNull { it.id.equals(limpio, ignoreCase = true) }?.nombre?.trim()
+        return clientes.value.firstOrNull {
+            it.id.equals(
+                limpio,
+                ignoreCase = true
+            )
+        }?.nombre?.trim()
             ?: limpio
     }
 
@@ -432,7 +459,8 @@ class FormularioViewModel(application: Application) : AndroidViewModel(applicati
         _datosGenerales.value = DatosGeneralesForm(tecnico = usuario.nombre)
         _mostrarErrores.value = false
         _mantenimientoState.value = MantenimientoState(datosGenerales = _datosGenerales.value)
-        _pruebasElectricasState.value = PruebasElectricasState(datosGenerales = _datosGenerales.value)
+        _pruebasElectricasState.value =
+            PruebasElectricasState(datosGenerales = _datosGenerales.value)
         viewModelScope.launch {
             registroRepository.refrescarRegistros()
         }

@@ -284,6 +284,10 @@ fun AppNavigation(
                 usuario = usuario,
                 onClientesClick = { mainViewModel.navigateTo(Screen.Clientes) },
                 onUsuariosClick = { mainViewModel.navigateTo(Screen.Usuarios) },
+                onNewRegistroClick = {
+                    formularioViewModel.reiniciarRegistro(usuario)
+                    mainViewModel.navigateTo(Screen.GeneralForm)
+                },
                 onRegistrosClick = { mainViewModel.navigateTo(Screen.Registros) },
                 onArchivadosClick = { mainViewModel.navigateTo(Screen.Archivados) },
                 onCerrarSesion = cerrarSesion,

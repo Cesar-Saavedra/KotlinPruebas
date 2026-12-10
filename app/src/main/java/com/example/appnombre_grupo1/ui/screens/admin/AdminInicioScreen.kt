@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Group
@@ -61,6 +62,7 @@ fun AdminInicioScreen(
     usuario: Usuario,
     onClientesClick: () -> Unit,
     onUsuariosClick: () -> Unit,
+    onNewRegistroClick: () -> Unit,
     onRegistrosClick: () -> Unit,
     onArchivadosClick: () -> Unit,
     onCerrarSesion: () -> Unit,
@@ -121,6 +123,12 @@ fun AdminInicioScreen(
                 titulo = "Usuarios",
                 descripcion = "Agregar o editar técnicos y administradores",
                 onClick = onUsuariosClick,
+            )
+            OpcionAdmin(
+                icono = Icons.AutoMirrored.Outlined.Assignment,
+                titulo = "Nuevo registro",
+                descripcion = "Crea un nuevo registro de mantenimiento o prueba eléctrica",
+                onClick = onNewRegistroClick,
             )
             OpcionAdmin(
                 icono = Icons.AutoMirrored.Filled.Assignment,

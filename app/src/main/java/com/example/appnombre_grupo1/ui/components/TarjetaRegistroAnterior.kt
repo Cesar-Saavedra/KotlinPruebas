@@ -38,7 +38,7 @@ fun TarjetaRegistroAnterior(
                 } else {
                     Text("Registro anterior de este equipo", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "${formatearFecha(registro.fechaMillis)} · ${registro.datosGenerales.tecnico}",
+                        "${formatearFecha(registro.fechaMillis)} · ${registro.tecnicoNombre}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

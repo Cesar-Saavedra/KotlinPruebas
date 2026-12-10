@@ -48,7 +48,7 @@ fun InicioRegistroScreen(
                     modifier = Modifier.height(25.dp),
                     contentScale = ContentScale.Fit
                 )
-                    Text("- Registro de Terreno") }},
+                    Text("Registro de Terreno") }},
                 actions = {
                     IconButton(onClick = { mostrarDialogoCerrarSesion = true }) {
                         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesión")
